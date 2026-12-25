@@ -6,7 +6,7 @@ struct Thing: Identifiable, Equatable {
     enum Section: String, CaseIterable {
         case safe, call, yours, stays
         var title: String { ["safe": "Safe to clear", "call": "Your call", "yours": "Your folders", "stays": "Stays"][rawValue]! }
-        var under: String { ["safe": "Rebuilt when needed", "call": "Can be had again, or holds your data"][rawValue] ?? "" }
+        var under: String { ["safe": "Rebuilt when needed", "call": "Can be had again, or holds your data", "yours": "Over 1 GB each"][rawValue] ?? "" }
     }
     /// How it goes, as the command's own words.
     enum Act: Equatable {
@@ -55,7 +55,7 @@ struct Thing: Identifiable, Equatable {
         var made: [Thing] = []
         for kind in report.kinds where (kind.bytes ?? 0) > 0 || kind.bytes == nil {
             if kind.id == "other" {
-                made += kind.items.map { item in
+                made += kind.items.filter { $0.bytes != 0 }.map { item in
                     Thing(id: "p:" + (item.path ?? item.id), section: .yours, name: short(item.name), gives: item.givesBack ?? 0,
                           disk: item.bytes ?? 0, used: item.lastUsed, path: item.path, folder: item.path != nil)
                 }
@@ -65,8 +65,8 @@ struct Thing: Identifiable, Equatable {
         }
         let used = max(report.diskBytes - report.freeBytes, 0), known = made.reduce(Int64(0)) { $0 + $1.disk }
         if used > known {
-            made.append(Thing(id: outside, section: .stays, name: "macOS, apps and closed places", gives: 0, disk: used - known,
-                              stays: report.unseen.isEmpty ? "macOS and the apps you installed"
+            made.append(Thing(id: outside, section: .stays, name: "macOS, apps and smaller folders", gives: 0, disk: used - known,
+                              stays: report.unseen.isEmpty ? "macOS, your apps, and folders under 1 GB"
                                   : "\(Words.count(report.unseen.count, "place")) need Full Disk Access to be looked at"))
         }
         let order = Section.allCases
@@ -130,10 +130,10 @@ struct Thing: Identifiable, Equatable {
     }
 
     /// A folder is known by its last word; the whole path is in the details.
-    private static func short(_ name: String) -> String {
+    static func short(_ name: String) -> String {
         guard name.hasPrefix("~/") || name.hasPrefix("/") else { return name }
         let parts = name.split(separator: "/").map(String.init).filter { $0 != "~" }
-        let plain: Set<String> = ["dist", "build", "target", "node_modules", ".next", "out", "DerivedData", ".build", "cache", ".cache"]
+        let plain: Set<String> = ["dist", "build", "target", "node_modules", ".next", "out", "DerivedData", ".build", "cache", ".cache", "_cacache"]
         guard let last = parts.last else { return name }
         return plain.contains(last) && parts.count > 1 ? "\(parts[parts.count - 2])/\(last)" : last
     }

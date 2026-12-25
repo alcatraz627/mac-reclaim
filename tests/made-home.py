@@ -55,9 +55,12 @@ put(".Trash/draft.key", 20, 3)
 hub = ".cache/huggingface/hub/models--org--"
 put(hub + "speech-large/blobs/weights", 55, 210)
 put(hub + "tiny-draw/blobs/weights", 22, 6)
-for one in ("speech-large", "tiny-draw"):
-    os.makedirs(os.path.join(home, hub + one, "snapshots/r"))
-    os.symlink("../../blobs/weights", os.path.join(home, hub + one, "snapshots/r/weights"))
+for one, days in (("speech-large", 210), ("tiny-draw", 6)):
+    model = os.path.join(home, hub + one)
+    os.makedirs(os.path.join(model, "snapshots/r"))
+    os.symlink("../../blobs/weights", os.path.join(model, "snapshots/r/weights"))
+    for path in ("snapshots/r/weights", "snapshots/r", "snapshots", "blobs", "."):
+        os.utime(os.path.join(model, path), (time.time() - days * 86400,) * 2, follow_symlinks=False)
 
 tool("npm", f'''[ "$1 $2 $3" = "config get cache" ] && {{ echo "{home}/.npm"; exit 0; }}
 find "{home}/.npm/_cacache" -type f -delete

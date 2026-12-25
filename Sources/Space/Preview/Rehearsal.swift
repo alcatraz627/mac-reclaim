@@ -46,6 +46,7 @@ enum Rehearsal {
         let store = Store(runner: runner)
         store.readOnly = live
         store.reveal = { print("  -> Finder: \($0.path)") }
+        store.find = { print("  -> Finder's search: \($0)") }
         store.preview = { print("  -> Quick Look: \($0.path)") }
         store.copy = { print("  -> copied: \($0.replacingOccurrences(of: "\n", with: " | "))") }
         let window = AppDelegate.makeWindow(store: store, look: look, stage: true)

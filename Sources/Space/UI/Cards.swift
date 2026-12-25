@@ -26,11 +26,11 @@ struct AskCard: View {
             let gone = plan.steps.filter { !$0.trash }, trash = plan.steps.filter(\.trash)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !gone.isEmpty { part("Gone at once", gone) }
+                    if !gone.isEmpty { part("Deleted now, no undo", gone) }
                     if !trash.isEmpty { part("To the Trash for 7 days", trash) }
                 }
             }
-            .frame(height: min(CGFloat(lines(gone) + lines(trash)) * 27.ft + CGFloat((gone.isEmpty ? 0 : 1) + (trash.isEmpty ? 0 : 1)) * 34.ft, 400.pt))
+            .frame(height: min(CGFloat(lines(gone) + lines(trash)) * 40.ft + CGFloat((gone.isEmpty ? 0 : 1) + (trash.isEmpty ? 0 : 1)) * 34.ft, 430.pt))
             HStack(spacing: 8.pt) {
                 Button { store.copy(plan.shown) } label: { Label("Copy command", systemImage: "doc.on.doc") }
                     .buttonStyle(QuietButton(tint: .secondary)).help("⌘C")
@@ -44,7 +44,12 @@ struct AskCard: View {
     /// A few things by name; hundreds of build folders as one line.
     private func rows(_ step: Plan.Step) -> [(id: String, name: String, note: String, bytes: Int64?)] {
         if step.things.count > 12 { return [(step.id, step.name, Words.count(step.things.count, "folder"), step.gives)] }
-        return step.things.map { ($0.id, $0.name, $0.lost, $0.unknown ? nil : $0.gives) }
+        return step.things.map { thing in
+            var note = thing.lost
+            if step.kind == "trash", !store.trashed.isEmpty { note += ". \(store.trashed.count) could still be put back" }
+            else if step.kind != nil, !thing.name.hasPrefix(step.name) { note = note.isEmpty ? step.name : "\(step.name). \(note)" }
+            return (thing.id, thing.name, note, thing.unknown ? nil : thing.gives)
+        }
     }
     private func lines(_ steps: [Plan.Step]) -> Int { steps.reduce(0) { $0 + rows($1).count } }
 
@@ -59,12 +64,14 @@ struct AskCard: View {
             .padding(.top, 8.pt).padding(.bottom, 4.pt)
             ForEach(steps.flatMap(rows).sorted { ($0.bytes ?? 0) > ($1.bytes ?? 0) }, id: \.id) { row in
                 HStack(spacing: 10.pt) {
-                    Text(row.name).font(Theme.font(13, .medium)).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+                    VStack(alignment: .leading, spacing: 1.pt) {
+                        Text(row.name).font(Theme.font(13, .medium)).lineLimit(1).truncationMode(.middle)
+                        if !row.note.isEmpty { Text(row.note).font(Theme.font(12)).foregroundStyle(.secondary).lineLimit(1) }
+                    }
                     Spacer(minLength: 4.pt)
-                    Text(row.note).font(Theme.font(12)).foregroundStyle(.secondary).lineLimit(1)
                     Text(Words.bytes(row.bytes)).font(Theme.font(13)).foregroundStyle(.secondary).monospacedDigit().frame(width: 66.pt, alignment: .trailing)
                 }
-                .frame(height: 27.ft)
+                .frame(height: 40.ft)
             }
         }
         .padding(.trailing, 4.pt)

@@ -27,6 +27,11 @@ The window is built around what you came to do, not around the command's groups.
 - A cache tool that keeps what is still linked is credited with the room that came back, not with its whole size.
 - One folder that vanished no longer stops the clearing of the others.
 - Holding down ⌘Return cannot ask and answer.
+- What is short of 50 GB counts only room that comes back at once, and one press adds the next thing.
+- Search finds files in a folder that was opened, and hands any other name to Finder.
+- A file deleted for good no longer reads "In the Trash" in the list of clears.
+- The question before a clear shows what each thing costs in full, and says when emptying the Trash ends an undo.
+- A row says how much of it is in use, and by what.
 
 ## 0.1.0 (2026-12-25)
 

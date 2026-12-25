@@ -120,6 +120,15 @@ enum SelfTest {
               && picked.contains { $0.name == "gemma4:26b" } && !picked.contains { $0.name == "qwen3.6:35b" }, "\(picked.map(\.name))")
         check("nothing in use is ever ticked", !picked.contains { $0.held != nil })
         check("falling short is left short", store.chosenBytes < 50_000_000_000 && store.goal == 50_000_000_000)
+        let missing = store.short ?? 0, offered = store.nextToFill(missing)
+        check("what is offered to fill it makes room at once", offered.map { !$0.trash && $0.gives >= missing } == true, "\(offered?.name ?? "nothing")")
+        if let later = store.things.filter({ $0.section == .call }).flatMap(\.takes).first(where: { $0.trash && $0.gives >= missing }) {
+            store.fill(with: later)
+            check("what waits in the Trash does not reach the goal", store.short == missing, "\(later.name)")
+            store.want(50_000_000_000); store.want(50_000_000_000)
+        }
+        if let offered { store.fill(with: offered); check("and adding it reaches the goal", store.short == nil && store.goal == 50_000_000_000) }
+        store.want(50_000_000_000); store.want(50_000_000_000)
         let plan = Plan(picked, kinds: store.kinds)
         check("the total on the button is what the plan gives back", plan?.gives == store.chosenBytes)
         check("a kind taken whole is asked for by its name", plan?.steps.contains { $0.argv == ["clear", "npm", "-y", "--json"] } == true)
@@ -148,6 +157,9 @@ enum SelfTest {
         check("a ticked folder takes what is in it, once", store.chosen.map(\.id) == [takes] && store.tick(clip) == .all, "\(store.chosen.map(\.id))")
         store.toggle(clip)
         check("unticking a file in it lets the folder go", store.chosen.isEmpty)
+        store.query = "take-1"
+        check("a file seen in a folder is found by its name", store.rows.map(\.id) == [clip.id], "\(store.rows.map(\.id))")
+        store.query = ""
         let recorder = store.thing(movies + "/OBS")!
         store.toggle(recorder)
         check("a folder a program holds cannot be ticked, and names the program", store.chosen.isEmpty && recorder.holders == ["OBS"])

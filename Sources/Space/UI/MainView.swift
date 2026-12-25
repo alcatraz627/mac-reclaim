@@ -143,8 +143,8 @@ private struct Room: View {
                     Text("of \(Words.room(report.diskBytes))").font(Theme.font(13)).foregroundStyle(.secondary).monospacedDigit()
                     let later = store.chosenLater, now = store.chosenBytes - later
                     if store.chosenBytes > 0 {
-                        Text(now > 0 ? "\(Words.room(report.freeBytes + now)) after clearing" + (later > 0 ? ", \(Words.room(report.freeBytes + now + later)) after the Trash" : "")
-                             : "\(Words.room(report.freeBytes + later)) once the Trash is emptied").font(Theme.font(15, .semibold)).foregroundStyle(Theme.good).monospacedDigit()
+                        Text(now > 0 ? after(report.freeBytes, now) + " after clearing" + (later > 0 ? ", \(after(report.freeBytes + now, later)) after the Trash" : "")
+                             : after(report.freeBytes, later) + " once the Trash is emptied").font(Theme.font(15, .semibold)).foregroundStyle(Theme.good).monospacedDigit()
                     }
                 } else {
                     Text("Reading").font(Theme.font(30, .semibold)).foregroundStyle(.secondary)
@@ -158,6 +158,11 @@ private struct Room: View {
             strip
         }
         .padding(.horizontal, 22.pt).padding(.top, 4.pt).padding(.bottom, 16.pt)
+    }
+
+    /// The room there will be, or what is added when that is too little to change the figure.
+    private func after(_ free: Int64, _ more: Int64) -> String {
+        Words.room(free + more) == Words.room(free) ? "+" + Words.bytes(more) : Words.room(free + more)
     }
 
     private var strip: some View {
@@ -226,12 +231,12 @@ private struct Foot: View {
                 Text(chosen.isEmpty ? "Nothing ticked" : bytes > 0 ? "\(Words.room(bytes)) ticked" : "Ticked, size not known").font(Theme.font(15, .semibold)).monospacedDigit()
                 if !chosen.isEmpty {
                     Text(Words.count(chosen.count, "thing")).font(Theme.font(13)).foregroundStyle(.secondary)
-                    if let goal = store.goal, goal > 0, Double(bytes) < Double(goal) * 0.99 {
-                        Text("\(Words.room(goal - bytes)) short of \(Words.room(goal).replacingOccurrences(of: ".0", with: ""))").font(Theme.font(13)).foregroundStyle(Theme.warn)
-                        if let next = store.nextToFill(goal - bytes) {
-                            Button { store.look(at: next) } label: { Label("\(next.name), \(Words.room(next.gives))", systemImage: "arrow.right.circle") }
+                    if let goal = store.goal, let short = store.short {
+                        Text("\(Words.room(short)) short of \(Words.room(goal).replacingOccurrences(of: ".0", with: ""))").font(Theme.font(13)).foregroundStyle(Theme.warn)
+                        if let next = store.nextToFill(short) {
+                            Button { store.fill(with: next) } label: { Label("Add \(next.name), \(Words.room(next.gives))", systemImage: "plus.circle") }
                                 .buttonStyle(QuietButton()).truncationMode(.middle).layoutPriority(-1)
-                                .help("The largest thing left to look at")
+                                .help("\(next.lost). " + (next.used.map { "Last changed \(Words.ago($0))" } ?? ""))
                         }
                     }
                     Button { store.untickAll() } label: { Label("Untick all", systemImage: "xmark") }.buttonStyle(QuietButton(tint: .primary))

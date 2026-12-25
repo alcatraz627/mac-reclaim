@@ -83,6 +83,8 @@ final class Store: ObservableObject {
     var preview: (URL) -> Void = { _ in }
     var copy: (String) -> Void = { _ in }
     var focusSearch: () -> Void = {}
+    /// Finder's own search, for what is too small to have a row.
+    var find: (String) -> Void = { _ in }
 
     private var index: [String: Thing] = [:]
     private var scanJob: Running?
@@ -120,12 +122,22 @@ final class Store: ObservableObject {
         return thing.section == .call ? thing.kids.sorted { ($0.used ?? .infinity, -$0.gives) < ($1.used ?? .infinity, -$1.gives) } : thing.kids
     }
 
-    /// The rows on the left. With a search, a thing shows when it matches, else the parts of it that do.
+    /// The rows on the left. With a search, a thing shows when it matches, else the parts of it that do,
+    /// and what was seen in a folder that has been opened.
     var rows: [Thing] {
         let words = query.lowercased().split(separator: " ").map(String.init)
         guard !words.isEmpty else { return things }
         func hit(_ text: String) -> Bool { let t = text.lowercased(); return words.allSatisfy(t.contains) }
-        return things.flatMap { thing in hit(thing.name) ? [thing] : thing.kids.filter { hit("\(thing.name) \($0.name) \($0.path ?? "")") } }
+        func seen(in thing: Thing) -> [Thing] {
+            guard thing.folder, let path = thing.path else { return [] }
+            return looks.keys.filter { $0 == path || $0.hasPrefix(path + "/") }.sorted().flatMap { at -> [Thing] in
+                if case .read(let found, _)? = looks[at] { return found.filter { hit($0.name) } }
+                return []
+            }
+        }
+        return things.flatMap { thing in
+            hit(thing.name) ? [thing] : thing.kids.filter { hit("\(thing.name) \($0.name) \($0.path ?? "")") } + seen(in: thing)
+        }
     }
     func rows(_ section: Thing.Section) -> [Thing] { rows.filter { $0.section == section } }
 
@@ -533,10 +545,24 @@ final class Store: ObservableObject {
     var next: Thing? {
         things.filter { $0.section == .call }.flatMap(\.takes).filter { $0.unused(days: 60) && ticked[$0.id] == nil }.max { $0.gives < $1.gives }
     }
-    /// What to look at when a goal falls short: the unused thing, unless it is a drop in what is missing.
+    /// How far what is ticked falls short of the goal. What waits in the Trash makes no room yet.
+    var short: Int64? {
+        guard let goal, goal > 0, !chosen.isEmpty else { return nil }
+        let now = chosenBytes - chosenLater
+        return Double(now) < Double(goal) * 0.99 ? goal - now : nil
+    }
+    /// What to add when a goal falls short: the smallest thing that is enough by itself, an unused one before
+    /// any other, else the largest. Only what makes room at once.
     func nextToFill(_ short: Int64) -> Thing? {
-        if let next, next.gives * 4 >= short { return next }
-        return things.filter { $0.section == .call }.flatMap(\.takes).filter { ticked[$0.id] == nil }.max { $0.gives < $1.gives }
+        let left = things.filter { $0.section == .call }.flatMap(\.takes).filter { ticked[$0.id] == nil && !$0.trash && !$0.unknown && $0.gives > 0 }
+        let enough = left.filter { $0.gives >= short }.sorted { $0.gives < $1.gives }
+        return enough.first { $0.unused(days: 60) } ?? enough.first ?? left.max { $0.gives < $1.gives }
+    }
+    /// Ticks one more thing towards the goal, and shows what it is.
+    func fill(with thing: Thing) {
+        guard clearing == nil else { return }
+        put([thing])
+        look(at: thing)
     }
     func look(at thing: Thing) { open(home(of: thing)); inner = kids(home(of: thing)).contains { $0.id == thing.id } ? thing.id : nil }
     /// The row a thing is under on the left.

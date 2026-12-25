@@ -64,16 +64,24 @@ private struct Details: View {
             Text(Words.room(thing.disk)).font(Theme.font(15, .semibold)).monospacedDigit()
         } else if thing.section == .yours && thing.act == nil {
             Text(Words.room(thing.disk)).font(Theme.font(15, .semibold)).monospacedDigit()
+            if elsewhere > 0 { Text("And \(Words.room(elsewhere)) that has a row of its own").font(Theme.font(12.5)).foregroundStyle(.secondary) }
         } else if thing.unknown {
             Text("\(Words.room(thing.disk)) on disk").font(Theme.font(15, .semibold)).monospacedDigit()
             Text("What it gives back is not known: copies share their room").font(Theme.font(12.5)).foregroundStyle(.secondary)
         } else {
-            Text("Gives back \(thing.upTo ? "up to " : "")\(Words.room(thing.gives))").font(Theme.font(15, .semibold)).monospacedDigit()
+            Text("Gives back \(thing.upTo ? "up to " : "")\(Words.room(thing.gives))\(thing.trash ? " once the Trash is emptied" : "")").font(Theme.font(15, .semibold)).monospacedDigit()
             // One figure when they agree to a twentieth, both when they do not.
             if Double(thing.gives) < Double(thing.disk) * 0.95 {
                 Text("\(Words.room(thing.disk)) on disk. \(Words.room(thing.disk - thing.gives)) is in use or shared, and stays").font(Theme.font(12.5)).foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// What is in this folder and counted in another row: an installer, a project's build.
+    private var elsewhere: Int64 {
+        guard thing.section == .yours, !thing.trash, case .read(let found, _)? = store.look(thing) else { return 0 }
+        let more = found.reduce(0) { $0 + $1.disk } - thing.disk
+        return Double(more) > Double(thing.disk) * 0.05 ? more : 0
     }
 
     private var facts: some View {
@@ -100,7 +108,7 @@ private struct Details: View {
         return Flow(gap: 2.pt) {
             if thing.kids.isEmpty, thing.ready {
                 let on = store.tick(thing) == .all
-                Button { store.toggle(thing) } label: { Label(on ? "Untick" : "Tick to clear", systemImage: on ? "xmark" : "checkmark") }.buttonStyle(QuietButton())
+                Button { store.toggle(thing) } label: { Label(on ? "Untick" : thing.folder ? "Tick all of it" : "Tick to clear", systemImage: on ? "xmark" : "checkmark") }.buttonStyle(QuietButton())
             }
             if unused.count > 1 {
                 Button { store.tickUnused(thing) } label: {
@@ -165,9 +173,10 @@ private struct KidRow: View {
 
     var body: some View {
         let state = store.tick(thing), chosen = store.inner == thing.id
-        HStack(spacing: 10.pt) {
+        HStack(spacing: 0) {
             if thing.ready || state != .off { TickBox(state: state, name: thing.name) { store.toggle(thing) } }
             else { Image(systemName: "lock").font(Theme.font(10.5)).foregroundStyle(thing.held == nil ? Color.secondary : Theme.warn).frame(width: 16.pt) }
+            Button { press(state) } label: { HStack(spacing: 10.pt) {
             VStack(alignment: .leading, spacing: 1.pt) {
                 Text(thing.name).font(Theme.font(13)).lineLimit(1).truncationMode(.middle).help(thing.path ?? thing.name)
                 if thing.held != nil {
@@ -181,12 +190,18 @@ private struct KidRow: View {
             Text(Words.bytes(thing.stays == nil && !thing.unknown ? thing.gives : thing.disk)).font(Theme.font(13, .semibold)).monospacedDigit().frame(width: 70.pt, alignment: .trailing)
                 .help(thing.gives < thing.disk ? "\(Words.bytes(thing.disk)) on disk, the rest is shared" : "")
             Image(systemName: "chevron.right").font(Theme.font(10, .semibold)).foregroundStyle(.tertiary).frame(width: 12.pt).opacity(store.canEnter(thing) ? 1 : 0)
+            }
+            .padding(.horizontal, 10.pt).frame(minHeight: 38.pt).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 10.pt).frame(minHeight: 38.pt)
+        .padding(.leading, 10.pt)
         .background(RoundedRectangle(cornerRadius: 8.pt, style: .continuous).fill(chosen ? Color.accentColor.opacity(0.17) : Color.primary.opacity(over ? 0.05 : 0)))
-        .contentShape(Rectangle())
         .onHover { over = $0 }
-        .onTapGesture { if store.canEnter(thing) { store.enter(thing) } else if thing.ready || state != .off { store.toggle(thing); store.inner = thing.id } else { store.inner = thing.id } }
+    }
+    private func press(_ state: Store.Tick) {
+        if store.canEnter(thing) { store.enter(thing); return }
+        if thing.ready || state != .off { store.toggle(thing) }
+        store.inner = thing.id
     }
 }
 
@@ -354,7 +369,8 @@ struct PastList: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if store.past == nil { ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 30.pt) }
                 else if store.past!.isEmpty { Text("Nothing cleared yet").font(Theme.font(13)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 30.pt) }
-                ForEach(Array((store.past ?? []).enumerated()), id: \.offset) { _, entry in
+                // Each clear is one view of its own, or an older one keeps the words it had before the newest came.
+                ForEach(Array((store.past ?? []).enumerated()), id: \.offset) { _, entry in VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 8.pt) {
                         Text(title(entry)).font(Theme.font(14, .semibold)).lineLimit(1)
                         Text(Words.ago(entry.at)).font(Theme.font(13)).foregroundStyle(.secondary).help(Words.exact(entry.at))
@@ -364,7 +380,7 @@ struct PastList: View {
                     .padding(.top, 14.pt).padding(.bottom, 4.pt)
                     ForEach(entry.done.prefix(8)) { item in
                         HStack {
-                            Text((item.name as NSString).lastPathComponent).font(Theme.font(13)).lineLimit(1).truncationMode(.middle).help(item.name)
+                            Text(Thing.short(item.name)).font(Theme.font(13)).lineLimit(1).truncationMode(.middle).help(item.name)
                             Spacer(minLength: 6.pt)
                             Text(state(item)).font(Theme.font(12)).foregroundStyle(.secondary)
                             Text(Words.bytes(item.givesBack ?? item.bytes)).font(Theme.font(13)).monospacedDigit().frame(width: 74.pt, alignment: .trailing)
@@ -375,12 +391,12 @@ struct PastList: View {
                     ForEach(entry.kept, id: \.id) { kept in
                         HStack(spacing: 6.pt) {
                             Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warn)
-                            Text((kept.id as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
+                            Text(Thing.short(kept.id)).lineLimit(1).truncationMode(.middle)
                             Text(kept.why).foregroundStyle(.secondary).lineLimit(1).help(kept.why)
                         }
                         .font(Theme.font(12)).frame(minHeight: 24.pt)
                     }
-                }
+                } }
             }
             .padding(.horizontal, 22.pt).padding(.bottom, 14.pt)
         }

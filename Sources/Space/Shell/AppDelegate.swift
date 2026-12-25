@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, @pre
         AppMenu.install(appName: "Space", settings: (self, #selector(openSettings)), menus: [("Disk", menu())])
         look.look.apply()
         store.reveal = { [weak self] url in self?.reveal(url) }
+        store.find = { NSWorkspace.shared.showSearchResults(forQueryString: $0) }
         store.preview = { [weak self] url in self?.quickLook(url) }
         store.copy = { text in
             NSPasteboard.general.clearContents()

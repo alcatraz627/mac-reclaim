@@ -16,6 +16,7 @@ struct ThingList: View {
                             Section { ForEach(rows) { ThingRow(store: store, thing: $0).id($0.id) } } header: { header(section, rows) }
                         }
                     }
+                    if !store.query.isEmpty { inFinder }
                 }
                 .padding(.horizontal, 12.pt).padding(.bottom, 14.pt)
                 .animation(KitMotion.move, value: store.rows.map(\.id))
@@ -44,6 +45,12 @@ struct ThingList: View {
         .background(Theme.window)
     }
 
+    /// Any file at all, whatever its size.
+    private var inFinder: some View {
+        Button { store.find(store.query) } label: { Label("Find \u{201C}\(store.query)\u{201D} in Finder", systemImage: "magnifyingglass") }
+            .buttonStyle(QuietButton()).frame(maxWidth: .infinity).padding(.vertical, 8.pt)
+    }
+
     @ViewBuilder private var empty: some View {
         if store.scanStarted != nil || store.phase == .loading {
             ForEach(0..<9, id: \.self) { i in
@@ -58,8 +65,8 @@ struct ThingList: View {
             }
             .padding(.top, 8.pt)
         } else {
-            Text(store.query.isEmpty ? "Nothing found" : "No matches for \u{201C}\(store.query)\u{201D}")
-                .font(Theme.font(13)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 30.pt)
+            Text(store.query.isEmpty ? "Nothing found" : "Nothing over 1 GB is named \u{201C}\(store.query)\u{201D}")
+                .font(Theme.font(13)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 30.pt).padding(.bottom, 4.pt)
         }
     }
 }
@@ -95,10 +102,11 @@ private struct ThingRow: View {
 
     var body: some View {
         let chosen = store.trail.first == thing.id && store.page == .now
-        HStack(spacing: 10.pt) {
+        HStack(spacing: 0) {
             if thing.stays == nil && (thing.act != nil || !thing.takes.isEmpty) || store.tick(thing) == .some {
                 TickBox(state: store.tick(thing), name: thing.name) { store.toggle(thing) }
             } else { Color.clear.frame(width: 16.pt, height: 16.pt) }
+            Button { if chosen && store.trail.count == 1 { store.up(to: -1) } else { store.open(thing) } } label: { HStack(spacing: 10.pt) {
             VStack(alignment: .leading, spacing: 1.pt) {
                 Text(thing.name).font(Theme.font(13)).lineLimit(2)
                 under.font(Theme.font(11.5)).lineLimit(1).truncationMode(.middle)
@@ -106,20 +114,27 @@ private struct ThingRow: View {
             Spacer(minLength: 8.pt)
             Text(Words.room(thing.stays == nil && thing.gives > 0 ? thing.gives : thing.disk)).font(Theme.font(13, .semibold)).monospacedDigit().fixedSize()
             Image(systemName: "chevron.right").font(Theme.font(10, .semibold)).foregroundStyle(.tertiary).frame(width: 12.pt)
+            }
+            .padding(.leading, 10.pt).padding(.trailing, 10.pt).padding(.vertical, 4.pt).frame(minHeight: 42.pt).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 10.pt).padding(.vertical, 4.pt)
-        .frame(minHeight: 42.pt)
+        .padding(.leading, 10.pt)
         .opacity(store.stale.contains(thing.id) ? 0.5 : 1)
         .background(RoundedRectangle(cornerRadius: 8.pt, style: .continuous)
             .fill(chosen ? Color.accentColor.opacity(0.17) : Color.primary.opacity(over ? 0.05 : 0)))
-        .contentShape(Rectangle())
         .onHover { over = $0 }
-        .onTapGesture { if chosen && store.trail.count == 1 { store.up(to: -1) } else { store.open(thing) } }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private var under: Text {
+        let held = thing.held == nil ? thing.kids.filter { $0.held != nil } : []
+        if held.isEmpty { return about }
+        let who = Array(Set(held.flatMap(\.holders))).sorted()
+        let word = "\(Words.bytes(held.reduce(0) { $0 + $1.disk })) in use" + (who.isEmpty ? "" : " by \(Words.list(who))")
+        return Text(word).foregroundColor(Theme.warn) + Text("  ") + about
+    }
+    private var about: Text {
         let ticks = store.ticks(in: thing).sorted { $0.gives > $1.gives }
         if thing.act == nil, let first = ticks.first {
             let more = ticks.count > 1 ? " and \(ticks.count - 1) more" : ""
