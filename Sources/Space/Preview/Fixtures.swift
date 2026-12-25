@@ -3,7 +3,7 @@ import Foundation
 /// A made-up Mac, printed the way the command prints it, for pictures and tests. No real folder is in it.
 enum Fixtures {
     static let home = "/Users/sam"
-    static let gb: Double = 1_073_741_824
+    static let gb: Double = 1_000_000_000
     static let disk = 994_662_584_320
 
     struct Scenario {
@@ -82,7 +82,7 @@ enum Fixtures {
     static func kinds(noAccess: Bool = false) -> [[String: Any]] {
         let trash = kind("trash", "Trash", "dead", noAccess ? nil : 38.5, "What you threw away, for good", bulk: false, tool: "ztrash -y",
                          note: noAccess ? nil : "1002 items")
-        let python = kind("python-cache", "Compiled Python, source gone", "dead", 4.2, "Nothing", items: [
+        let python = kind("python-cache", "Compiled Python, source gone", "dead", 4.2, "Nothing lost", items: [
             item("python-cache", "~/.cache/Python/tmp/agent-7f3a", 2.6, name: "/private/tmp/agent-7f3a/worktrees/payments-service-refactor/tools/codegen", clear: true),
             item("python-cache", "~/.cache/Python/tmp/scratch-91", 1.1, name: "/private/tmp/scratch-91", clear: true),
             item("python-cache", "~/.cache/Python/old-site", 0.5, name: "/Users/sam/Code/old-site", clear: true)])
@@ -92,8 +92,8 @@ enum Fixtures {
                        items: [item("npm", "cache", 11.7, name: "~/.npm/_cacache")], tool: "npm cache clean --force")
         let go = kind("go-build", "Go build cache", "comes_back", 7.8, "Slower next build",
                       items: [item("go-build", "cache", 7.8, name: "~/Library/Caches/go-build")], tool: "go clean -cache")
-        let profiles = kind("browser-profiles", "Browser test profiles", "comes_back", 7.6, "Sign-ins saved in them",
-                            items: (1...9).map { item("browser-profiles", "mcp-chrome-\($0)", Double(10 - $0) * 0.17, days: Double($0) * 3) }, pick: true)
+        let profiles = kind("browser-profiles", "Browser test profiles", "comes_back", 7.6, "Saved sign-ins",
+                            items: (1...9).map { item("browser-profiles", "mcp-chrome-\($0)", Double(10 - $0) * 0.17, days: Double($0) * 3) }, pick: true, to: "trash")
         let brew = kind("homebrew", "Homebrew downloads", "comes_back", 3.0, "Old installed versions go too",
                         items: [item("homebrew", "cache", 3.0, name: "~/Library/Caches/Homebrew")], tool: "brew cleanup --prune=all")
         let build = kind("build-output", "Build folders", "comes_back", 2.7, "Slower next build", items: (1...190).map { i in
@@ -108,14 +108,14 @@ enum Fixtures {
             item("huggingface", "openai/whisper-large-v3-turbo", 1.6, changed: "2026-11-14")], pick: true, to: "trash")
         let steam = kind("steam", "Steam games", "download_again", 28.8, "Download again",
                          items: [item("steam", "Baldurs Gate 3", 21.4, days: 40, clear: false)], clear: false)
-        let emulators = kind("android-emulators", "Android emulators", "download_again", 14.3, "Apps and data inside",
-                             items: [item("android-emulators", "Pixel_9_API_36", 9.8, days: 12)], pick: true, tool: "avdmanager delete avd -n")
+        let emulators = kind("android-emulators", "Android emulators", "download_again", 14.3, "Apps and data on them",
+                             items: [item("android-emulators", "Pixel_9_API_36", 9.8, days: 12)], pick: true, to: "trash")
         let installers = kind("installers", "Installers already installed", "download_again", 0.4, "Download again", items: [
             item("installers", "Some-Editor-With-A-Very-Long-Product-Name-arm64-universal-installer-4.12.0-beta.3.dmg", 0.4, days: 90)],
                               pick: true, to: "trash")
         let chats = kind("claude-transcripts", "Claude transcripts", "only_copy", 49.3, "Gone for good",
                          items: [item("claude-transcripts", "-Users-sam-Code-app", 1.9, days: 1, clear: false)], clear: false)
-        let other = kind("other", "Largest folders with no rule", "not_known", 120, "Not known", items: [
+        let other = kind("other", "Largest folders with no rule", "not_known", 120, "Depends on the folder", items: [
             item("other", "~/Movies", 31.5, clear: false), item("other", "~/Code/local-models", 17.7, clear: false),
             item("other", "~/Library/Application Support/Claude", 12.8, clear: false)], clear: false)
         return [trash, python, uv, npm, go, profiles, brew, build, ollama, hf, steam, emulators, installers, chats, other]

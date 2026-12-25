@@ -69,14 +69,14 @@ enum SelfTest {
     // MARK: Words, parsing and states
 
     private static func words() {
-        check("sizes read as the terminal writes them", Words.bytes(Int64(38.5 * 1_073_741_824)) == "38.5 GB"
-              && Words.bytes(352 * 1024) == "352.0 KB" && Words.bytes(0) == "0 B" && Words.bytes(nil) == "?")
+        check("sizes count 1000, as Finder and the terminal do", Words.bytes(38_500_000_000) == "38.5 GB"
+              && Words.bytes(352_000) == "352.0 KB" && Words.bytes(0) == "0 B" && Words.bytes(nil) == "?")
         check("names are quoted as the command quotes them", Words.quote("~/a b") == "'~/a b'" && Words.quote("gemma4:26b") == "gemma4:26b"
               && Words.quote("o'x") == "'o'\\''x'")
         check("ages are short", Words.ago(0, now: Date(timeIntervalSince1970: 30)) == "just now" && Words.ago(0, now: Date(timeIntervalSince1970: 7300)) == "2h ago")
-        var o = Outcome(); o.cleared = 1; o.freed = 2 << 30
+        var o = Outcome(); o.cleared = 1; o.freed = 2_000_000_000
         check("a clear that freed room says how much", o.headline == "+2.0 GB free", o.headline)
-        o.freed = 0; o.trashed = 1 << 30
+        o.freed = 0; o.trashed = 1_000_000_000
         check("room that went to the Trash says so", o.headline == "1.0 GB in the Trash", o.headline)
         o.trashed = 0; o.freed = -5_000_000
         check("no change says no change", o.headline == "No change yet", o.headline)
@@ -369,6 +369,15 @@ enum SelfTest {
         if sleeper > 0, !gone { kill(sleeper, SIGTERM) }
     }
 
+    /// What the command says is free is what macOS's own screens count, asked here the way they ask.
+    private static func sameAsFinder(_ report: Contract.Result) {
+        let asked = (try? URL(fileURLWithPath: report.home).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage ?? 0
+        // Room moves while we look, so within half a percent of the disk.
+        check("free room is Finder's figure", asked > 0 && abs(asked - report.freeBytes) < report.diskBytes / 200,
+              "Finder \(Words.bytes(asked)), zreclaim \(Words.bytes(report.freeBytes))")
+    }
+
     // MARK: This Mac, read only
 
     private static func realMac(_ command: String) {
@@ -383,5 +392,6 @@ enum SelfTest {
         do { _ = try Contract.parse(lines.last ?? "") } catch { fault = "\(error)" }
         check("this Mac's kept result has every promised field", fault.isEmpty && !lines.isEmpty, fault)
         sameAsTerminal(runner, "this Mac")
+        if let line = lines.last, let parsed = try? Contract.parse(line), case .result(let report) = parsed { sameAsFinder(report) }
     }
 }

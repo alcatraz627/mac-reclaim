@@ -65,7 +65,7 @@ Set `VERSION`, add the `CHANGELOG.md` entry, `tests/run.sh`, `./build.sh --insta
 - A missing field or an unknown schema shows no figures, never half of them.
 - While a scan or a clear runs, no Clear is offered or run.
 - A group button takes only kinds with `clear.bulk`. While searching, no button clears more than is shown.
-- Sizes use the command's arithmetic (1024), so both faces show one number.
+- Sizes count 1000, and the free figure is Finder's (`zreclaim` works it out), so macOS, the terminal and\n  Space show one number.
 - Names of folders and tools only; never a file's contents.
 - Closing the window quits; a clear finishes first, a scan is stopped with everything it started.
 - No menu bar icon, login item, LaunchAgent or background work.

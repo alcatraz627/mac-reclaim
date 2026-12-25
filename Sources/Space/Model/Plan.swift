@@ -103,18 +103,18 @@ struct Outcome: Equatable {
 
     var clean: Bool { refused.isEmpty && failed.isEmpty && errors.isEmpty }
 
-    /// The change in free space, never the sum of sizes. Under a megabyte of change is no change:
+    /// The change in empty room, never the sum of sizes. Under a megabyte of change is no change:
     /// the Mac writes that much on its own.
     var headline: String {
         if cleared == 0 && !clean { return "Nothing cleared" }
-        if freed >= 1 << 20 { return "+\(Words.bytes(freed)) free" }
+        if freed >= 1_000_000 { return "+\(Words.bytes(freed)) free" }
         if trashed > 0 { return "\(Words.bytes(trashed)) in the Trash" }
         return "No change yet"
     }
 
     var under: String? {
         var parts: [String] = []
-        if freed >= 1 << 20 && trashed > 0 { parts.append("\(Words.bytes(trashed)) in the Trash") }
+        if freed >= 1_000_000 && trashed > 0 { parts.append("\(Words.bytes(trashed)) in the Trash") }
         if !failed.isEmpty { parts.append("\(failed.count) failed") }
         if !refused.isEmpty { parts.append("\(refused.count) kept, in use") }
         return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")

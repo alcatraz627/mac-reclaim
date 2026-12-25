@@ -44,7 +44,7 @@ struct ConfirmCard: View {
             }
             if let step = plan.steps.first, plan.steps.count == 1 {
                 VStack(alignment: .leading, spacing: 4.pt) {
-                    fact("Lost", step.lost)
+                    fact("If cleared", step.lost)
                     fact("Goes", step.to == "trash" ? "To the Trash" : "Gone at once")
                     if let tool = step.tool { fact("Runs", tool) }
                     if step.frees == "part" { fact("Keeps", "What is still linked") }
@@ -86,7 +86,7 @@ struct ConfirmCard: View {
 
     private func fact(_ name: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8.pt) {
-            Text(name).font(Theme.font(11, .semibold)).foregroundStyle(.secondary).frame(width: 44.pt, alignment: .leading)
+            Text(name).font(Theme.font(11, .semibold)).foregroundStyle(.secondary).frame(width: 64.pt, alignment: .leading)
             Text(value).font(Theme.font(12)).lineLimit(2)
         }
     }

@@ -2,11 +2,11 @@ import Foundation
 
 /// Figures and times as the terminal writes them, so the two never disagree.
 enum Words {
-    /// The same arithmetic as `zreclaim home`: 1024 to the unit, one decimal. The terminal writes
-    /// "38.5G" where this writes "38.5 GB". macOS's own Storage screen counts in 1000s and reads higher.
+    /// The same arithmetic as `zreclaim home`: 1000 to the unit, as Finder and Storage settings count,
+    /// one decimal. The terminal writes "38.5G" where this writes "38.5 GB".
     static func bytes(_ n: Int64?) -> String {
         guard let n else { return "?" }
-        for (unit, size) in [("GB", Int64(1) << 30), ("MB", 1 << 20), ("KB", 1 << 10)] where n >= size {
+        for (unit, size) in [("GB", Int64(1_000_000_000)), ("MB", 1_000_000), ("KB", 1_000)] where n >= size {
             return String(format: "%.1f \(unit)", Double(n) / Double(size))
         }
         return "\(n) B"

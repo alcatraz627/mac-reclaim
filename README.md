@@ -32,8 +32,8 @@ open ~/Applications/Space.app
 Space is an ordinary app: a Dock icon while its window is open, nothing running once it is closed. Full
 Disk Access is optional; without it Space says what it could not look at.
 
-The sizes are counted as the terminal counts them (1 GB = 1024 MB), so macOS's Storage screen, which counts
-in thousands, reads about 7% higher.
+Sizes count 1000 to the unit, and the free figure is the one Finder and the Storage settings show, so
+`zreclaim home`, Space and macOS say the same.
 
 ## Keys
 

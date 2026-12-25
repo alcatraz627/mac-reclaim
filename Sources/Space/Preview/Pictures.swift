@@ -17,7 +17,7 @@ enum Pictures {
         let nothing = [
             Fixtures.kind("trash", "Trash", "dead", 0, "What you threw away, for good", bulk: false, note: "Empty"),
             Fixtures.kind("claude-transcripts", "Claude transcripts", "only_copy", 49.3, "Gone for good", clear: false),
-            Fixtures.kind("other", "Largest folders with no rule", "not_known", 120, "Not known", clear: false),
+            Fixtures.kind("other", "Largest folders with no rule", "not_known", 120, "Depends on the folder", clear: false),
         ]
         let npm = Fixtures.cleared("npm", done: ["cache"], freed: 11.7)
         let failed = Fixtures.cleared("build-output", done: ["~/Code/project-1/dist"], freed: 0.1,
@@ -52,6 +52,8 @@ enum Pictures {
             State(name: "24-needs-newer", scenario: .init(kept: [#"{"schema":2,"type":"result"}"#])),
             State(name: "26-first-scan-failed", scenario: .init(kept: nil, scan: [])),
             State(name: "27-search-part", after: { s in s.query = "project-1"; s.select(Row.kindID("build-output")) }),
+            State(name: "28-confirm-emulator", after: { s in s.ask(Plan.kind(s.kind("android-emulators")!, items: ["Pixel_9_API_36"])) }),
+            State(name: "29-confirm-dead", after: { s in s.ask(Plan.group(s.groups[0], kinds: s.report!.kinds)) }),
             State(name: "25-small-window", size: NSSize(width: 760, height: 560), after: { s in s.setOpen("ollama", true) }),
         ]
     }
