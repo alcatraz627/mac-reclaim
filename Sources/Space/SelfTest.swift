@@ -131,6 +131,11 @@ enum SelfTest {
         check("pressed again it lets go", store.chosen.isEmpty && store.goal == nil)
         check("a name that starts with a dash goes after --", Plan.clear("installers", ["-a.dmg"]) == ["clear", "installers", "-y", "--json", "--", "-a.dmg"])
         check("the Trash says what it gives, not what it holds", store.thing("k:trash")!.gives == 3_000_000_000 && store.thing("k:trash")!.disk == 38_500_000_000)
+        if var report = store.report, let at = report.kinds.firstIndex(where: { $0.id == "trash" }) {
+            (report.kinds[at].givesBack, report.kinds[at].givesBackClearable) = (nil, nil)
+            let trash = Thing.all(report).first { $0.id == "k:trash" }
+            check("and promises nothing when the command cannot tell", trash?.unknown == true && trash?.gives == 0 && trash?.disk == 38_500_000_000)
+        }
 
         // S5: into a folder, and what a tick on it takes
         let movies = "p:/Users/sam/Movies", takes = movies + "/Screen recordings"

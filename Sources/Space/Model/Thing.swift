@@ -24,6 +24,8 @@ struct Thing: Identifiable, Equatable {
     var disk: Int64
     /// How sure `gives` is: the tool that clears it may keep what it still uses.
     var upTo = false
+    /// The command could not tell what it gives, so it counts for nothing until it is cleared.
+    var unknown = false
     var kids: [Thing] = []
     /// Newest write inside, seconds since 1970.
     var used: Double?
@@ -81,6 +83,8 @@ struct Thing: Identifiable, Equatable {
                           disk: kind.bytes ?? 0, upTo: clear?.frees == "part", used: kind.items.compactMap(\.lastUsed).max(),
                           trash: clear?.to == "trash", lost: kind.lost, note: kind.note, path: kind.open)
         if kind.bytes == nil { thing.stays = "macOS would not show its size" }
+        // The Trash of a Mac full of copies can hold ten times what it gives, so its size is no answer.
+        else if kind.id == "trash", kind.givesBack == nil, thing.disk > 0 { thing.unknown = true; thing.gives = 0 }
         thing.kids = kind.items.map { item in
             Thing(id: "i:\(kind.id)\u{0}\(item.id)", section: section, name: short(item.name), gives: item.givesBack ?? item.bytes ?? 0,
                   disk: item.bytes ?? 0, upTo: thing.upTo, used: item.lastUsed, act: item.command == nil ? nil : .clear(kind: kind.id, item: item.id),

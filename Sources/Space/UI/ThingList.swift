@@ -129,6 +129,7 @@ private struct ThingRow: View {
             return Text(thing.holders.isEmpty ? "In use" : "In use by \(Words.list(thing.holders))").foregroundColor(Theme.warn)
         }
         if let stays = thing.stays { return Text(stays).foregroundColor(.secondary) }
+        if thing.unknown { return Text("On disk; what it gives back is not known").foregroundColor(.secondary) }
         let unused = thing.section == .call ? store.unused(thing) : []
         if !unused.isEmpty { return Text("\(Words.bytes(unused.reduce(0) { $0 + $1.gives })) untouched for 3 months").foregroundColor(.secondary) }
         if thing.section == .yours { return Text(thing.used.map { "Changed \(Words.ago($0))" } ?? "").foregroundColor(.secondary) }

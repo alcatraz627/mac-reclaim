@@ -64,6 +64,9 @@ private struct Details: View {
             Text(Words.room(thing.disk)).font(Theme.font(15, .semibold)).monospacedDigit()
         } else if thing.section == .yours && thing.act == nil {
             Text(Words.room(thing.disk)).font(Theme.font(15, .semibold)).monospacedDigit()
+        } else if thing.unknown {
+            Text("\(Words.room(thing.disk)) on disk").font(Theme.font(15, .semibold)).monospacedDigit()
+            Text("What it gives back is not known: copies share their room").font(Theme.font(12.5)).foregroundStyle(.secondary)
         } else {
             Text("Gives back \(thing.upTo ? "up to " : "")\(Words.room(thing.gives))").font(Theme.font(15, .semibold)).monospacedDigit()
             // One figure when they agree to a twentieth, both when they do not.
