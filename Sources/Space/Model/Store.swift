@@ -54,6 +54,9 @@ final class Store: ObservableObject {
     /// The room asked for: nil when nothing is, 0 for "safe only".
     @Published private(set) var goal: Int64?
     @Published var asking: Plan?
+    /// Folders being looked into again because something in them is ticked. Nothing is asked meanwhile.
+    @Published private(set) var checking: Set<String> = []
+    private var askWhenChecked = false
     @Published private(set) var clearing: Clearing?
     @Published var receipt: Receipt?
 
@@ -85,6 +88,7 @@ final class Store: ObservableObject {
     private var scanJob: Running?
     private var loadJob: Running?
     private var lookJobs: [String: Running] = [:]
+    private var clearJob: Running?
     private var gotResult = false
     private var refusal: Contract.Refusal?
     private var whenCleared: (() -> Void)?
@@ -150,6 +154,7 @@ final class Store: ObservableObject {
         guard clearing == nil else { return }
         goal = nil
         receipt = nil
+        askWhenChecked = false
         if let over = above(thing) { ticked[over.id] = nil; return }
         let takes = thing.takes
         if takes.isEmpty { open(thing); return }
@@ -167,7 +172,36 @@ final class Store: ObservableObject {
     }
     func tickUnused(_ thing: Thing) { goal = nil; put(unused(thing)) }
     func unused(_ thing: Thing) -> [Thing] { (kids(thing).isEmpty ? [thing] : kids(thing)).flatMap(\.takes).filter { $0.unused(days: 90) } }
-    func untickAll() { ticked = [:]; goal = nil }
+    func untickAll() { ticked = [:]; goal = nil; askWhenChecked = false }
+
+    /// The thing of now that the same command would take, whatever row it is on.
+    private func current(_ act: Thing.Act?) -> Thing? {
+        guard case .clear? = act else { return nil }
+        return index.values.first { $0.act == act && !$0.id.hasPrefix("p:") }
+    }
+    /// A tick stands only on the very thing it was put on, still there and still free, at its size of now.
+    private func settleTicks() {
+        var kept: [String: Thing] = [:]
+        for (id, was) in ticked {
+            if id.hasPrefix("p:") { kept[id] = was } else if let now = current(was.act), now.ready { kept[now.id] = now }
+        }
+        if kept != ticked { ticked = kept }
+        // A question that is open loses what cannot go any more; it never gains.
+        if asking != nil { asking = Plan(chosen, kinds: kinds) }
+    }
+    /// The same for what is ticked inside a folder, once the folder has been looked into again.
+    private func settleTicks(in path: String, _ found: [Thing]) {
+        for (id, was) in ticked where id.hasPrefix("p:") && Self.over(was) == path {
+            let now = found.first { $0.id == id }
+            ticked[id] = now?.ready == true && now?.act == was.act ? now : nil
+        }
+    }
+    private static func over(_ thing: Thing) -> String { ((thing.path ?? "") as NSString).deletingLastPathComponent }
+    /// Forgets what was seen in folders, and looks again where something is ticked.
+    private func lookAfresh() {
+        looks = [:]
+        for path in Set(ticked.values.filter { $0.id.hasPrefix("p:") }.map(Self.over)) { checking.insert(path); look(into: path) }
+    }
     /// The same thing can be ticked as a cache and as the folder it lives in. It counts once.
     var chosen: [Thing] {
         var seen: Set<String> = []
@@ -217,6 +251,9 @@ final class Store: ObservableObject {
     /// Asks what is in a folder, once.
     func lookInto(_ thing: Thing, again: Bool = false) {
         guard thing.folder, let path = thing.path, again || looks[path] == nil || looks[path] == .reading && lookJobs[path] == nil else { return }
+        look(into: path)
+    }
+    private func look(into path: String) {
         looks[path] = .reading
         var answer: Look?
         lookJobs[path] = runner.start(["look", "--json", "--", path], line: { [weak self] text in
@@ -224,7 +261,7 @@ final class Store: ObservableObject {
                 guard let self else { return }
                 do {
                     switch try Contract.parse(text) {
-                    case .looked(let l): answer = .read(Thing.inside(l), hidden: max(l.entriesTotal - l.entries.count, 0))
+                    case .looked(let l): answer = .read(Thing.inside(l, self.kinds), hidden: max(l.entriesTotal - l.entries.count, 0))
                     case .refusal(let r): if r.code == "no-access" { self.closed.insert(path); answer = .refused("macOS keeps this folder closed") } else { answer = .refused(Words.said(r.error)) }
                     default: break
                     }
@@ -235,6 +272,9 @@ final class Store: ObservableObject {
                 guard let self else { return }
                 self.lookJobs[path] = nil
                 self.looks[path] = answer ?? .refused(exit.status == 2 ? "Needs a newer zreclaim" : exit.complaint.isEmpty ? "Could not look inside" : exit.complaint)
+                if case .read(let found, _)? = answer { self.settleTicks(in: path, found) } else { self.settleTicks(in: path, []) }
+                self.checking.remove(path)
+                if self.checking.isEmpty, self.askWhenChecked { self.askWhenChecked = false; self.ask() }
             }
         })
     }
@@ -293,11 +333,7 @@ final class Store: ObservableObject {
     private func take(_ result: Contract.Result) {
         firstScan = false
         report = result
-        // A tick stands only on something that is still there and still free, at its size of now.
-        for id in ticked.keys where !id.hasPrefix("p:") {
-            let now = index[id]
-            ticked[id] = now?.ready == true ? now : nil
-        }
+        settleTicks()
         trail = Array(trail.prefix { index[$0] != nil })
     }
 
@@ -337,12 +373,15 @@ final class Store: ObservableObject {
                 stale.remove("k:" + kind.id)
                 report?.kinds.removeAll { $0.id == kind.id }
                 report?.kinds.append(kind)
+                settleTicks()
             case .result(let result):
                 gotResult = true
                 stale = []
-                looks = [:]
                 take(result)
+                lookAfresh()
                 if let shown { lookInto(shown) }
+                // "I need 50 GB" is asked of the new figures.
+                if let goal { ticked = [:]; put(Goal.pick(things, bytes: goal == 0 ? nil : goal, kinds: kinds)) }
             case .refusal(let r):
                 refusal = r
             default:
@@ -378,7 +417,9 @@ final class Store: ObservableObject {
     // MARK: Clearing
 
     func ask() {
-        guard !busy, let plan = Plan(chosen, kinds: kinds) else { return }
+        guard !busy else { return }
+        guard checking.isEmpty else { askWhenChecked = true; return }
+        guard let plan = Plan(chosen, kinds: kinds) else { return }
         overlay = nil
         asking = plan
     }
@@ -398,15 +439,38 @@ final class Store: ObservableObject {
         runStep()
     }
 
-    /// Stops between two things, never inside one.
-    func stopClearing() { clearing?.stopping = true }
+    /// Stops between two things, never inside one. A command that has several left is told as well.
+    func stopClearing() {
+        clearing?.stopping = true
+        if stopsInside { clearJob?.stop() }
+    }
+    /// From 1.5 on, zreclaim ends a clear between two items when it is asked to.
+    private var stopsInside: Bool {
+        guard let clearing, clearing.at < clearing.plan.steps.count else { return false }
+        let step = clearing.plan.steps[clearing.at]
+        return step.kind != nil && step.things.count > 1 && version.compare("1.5", options: .numeric) != .orderedAscending
+    }
+    var canStop: Bool { clearing.map { $0.plan.steps.count > $0.at + 1 } == true || stopsInside }
 
     private func runStep() {
-        guard let now = clearing else { return }
+        guard var now = clearing else { return }
         guard now.at < now.plan.steps.count, !now.stopping else { return finishClear() }
-        let step = now.plan.steps[now.at]
+        var step = now.plan.steps[now.at]
+        // The result read after the step before may say that something is in use by now.
+        let held = step.things.filter { current($0.act)?.held != nil }
+        if !held.isEmpty {
+            held.forEach { thing in now.receipt.stayed.append(.init(id: "h" + thing.id, name: thing.name, why: current(thing.act)?.held)) }
+            guard let rest = Plan(step.things.filter { !held.contains($0) }, kinds: kinds)?.steps.first else {
+                now.at += 1
+                clearing = now
+                return runStep()
+            }
+            step = rest
+            now.plan.steps[now.at] = rest
+            clearing = now
+        }
         var report: Contract.Cleared?, moved: Contract.Moved?, refused: Contract.Refusal?, fault: Contract.Fault?
-        _ = runner.start(step.argv, line: { text in
+        clearJob = runner.start(step.argv, line: { text in
             MainActor.assumeIsolated {
                 do {
                     switch try Contract.parse(text) {
@@ -420,17 +484,23 @@ final class Store: ObservableObject {
         }, done: { [weak self] exit in
             MainActor.assumeIsolated {
                 guard let self, var now = self.clearing else { return }
+                self.clearJob = nil
                 if let report {
                     now.receipt.add(step, report)
                     self.report?.freeBytes = report.freeBytes
                 } else if let moved {
-                    now.receipt.add(step, moved, free: self.report?.freeBytes)
+                    now.receipt.add(step, moved)
                 } else {
-                    let silent = exit.status == 0 ? "No report from zreclaim" : "zreclaim ended with status \(exit.status)"
+                    // Stopped before zreclaim had begun: a clear that has begun always reports.
+                    let early = now.stopping && refused == nil && fault == nil
+                    let silent = early ? "Stopped, still here" : exit.status == 0 ? "No report from zreclaim" : "zreclaim ended with status \(exit.status)"
                     now.receipt.add(step, broke: fault?.words ?? refused?.error ?? (exit.complaint.isEmpty ? silent : exit.complaint))
                 }
-                // What another clear held up is still here and still wanted.
-                if refused?.code != "locked" { step.things.forEach { self.ticked[$0.id] = nil } }
+                // What another clear held up, or a stop, is still here and still wanted. The rest is let go of,
+                // on every row that stood for it.
+                let left = Set((report?.refused ?? []).filter { $0.why.hasPrefix("stopped") }.map(\.id))
+                let gone = step.things.compactMap(\.act).filter { if case .clear(_, let item?) = $0 { return !left.contains(item) }; return true }
+                if refused?.code != "locked" { self.ticked = self.ticked.filter { one in !gone.contains { $0 == one.value.act } } }
                 now.at += 1
                 // Another clear holds the lock: the rest would be refused the same way.
                 if refused?.code == "locked" { now.plan.steps[now.at...].forEach { now.receipt.add($0, broke: refused!.error) }; now.at = now.plan.steps.count }
@@ -444,13 +514,13 @@ final class Store: ObservableObject {
     private func finishClear() {
         guard var done = clearing else { return }
         if done.at < done.plan.steps.count {
-            done.receipt.stopped = true
             done.plan.steps[done.at...].forEach { done.receipt.add($0, broke: "Stopped, still here") }
         }
+        done.receipt.stopped = done.stopping && done.receipt.stayed.contains { $0.why?.lowercased().hasPrefix("stopped") == true }
         clearing = nil
         goal = nil
         trail = []
-        looks = [:]
+        lookAfresh()
         receipt = done.receipt
         load(after: true)
         loadPast()
@@ -482,7 +552,7 @@ final class Store: ObservableObject {
     }
 
     func putBack(_ ids: [String]) { settle(["put-back"] + ids + ["--json"], ids, "Put back") }
-    /// Deletes for good, and only what Space itself put in the Trash.
+    /// Deletes for good, and only what zreclaim moved to the Trash, by the names it gave out.
     func empty(_ ids: [String]) { settle(["empty"] + ids + ["-y", "--json"], ids, "Emptied") }
 
     private func settle(_ argv: [String], _ ids: [String], _ word: String) {
@@ -490,12 +560,16 @@ final class Store: ObservableObject {
         guard !readOnly else { trouble = "Looking only"; return }
         settling = Set(ids)
         trouble = nil
-        var stayed: [Contract.Why] = [], said = false, why: String?
+        var stayed: [Contract.Why] = [], said = false, why: String?, words: [String: String] = [:], lacking: [String] = [], freed: Int64 = 0
         _ = runner.start(argv, line: { [weak self] text in
             MainActor.assumeIsolated {
                 switch try? Contract.parse(text) {
-                case .putBack(let p)?: said = true; stayed = p.refused
-                case .emptied(let e)?: said = true; stayed = e.refused; self?.report?.freeBytes = e.freeBytes; if self?.receipt != nil { self?.receipt?.now = e.freeBytes }
+                case .putBack(let p)?:
+                    said = true; stayed = p.refused
+                    for one in p.done where one.missing?.isEmpty == false { words[one.id] = "Put back in part"; lacking += one.missing! }
+                case .emptied(let e)?:
+                    said = true; stayed = e.refused; freed = e.freedBytes; self?.report?.freeBytes = e.freeBytes
+                    for id in e.gone ?? [] { words[id] = "Gone already" }
                 case .refusal(let r)?: why = r.error
                 default: break
                 }
@@ -507,14 +581,17 @@ final class Store: ObservableObject {
                 if said {
                     let not = Set(stayed.map(\.id))
                     if var receipt = self.receipt {
-                        for i in receipt.went.indices where receipt.went[i].trash.map({ ids.contains($0) && !not.contains($0) }) == true { receipt.went[i].after = word }
+                        let mine = receipt.went.indices.filter { receipt.went[$0].trash.map { ids.contains($0) && !not.contains($0) } == true }
+                        for i in mine { receipt.went[i].after = words[receipt.went[i].trash!] ?? word }
+                        // Only this receipt's own things change its figure.
+                        if !mine.isEmpty { receipt.gain += freed }
                         self.receipt = receipt
                     }
-                    self.trouble = stayed.first?.why
+                    self.trouble = stayed.first?.why ?? (lacking.isEmpty ? nil : "No longer in the Trash: " + Words.list(lacking.map { ($0 as NSString).lastPathComponent }))
                 } else {
                     self.trouble = why ?? (exit.complaint.isEmpty ? "zreclaim ended with status \(exit.status)" : exit.complaint)
                 }
-                self.looks = [:]
+                self.lookAfresh()
                 self.load(after: true)
                 self.loadPast()
             }
@@ -525,7 +602,7 @@ final class Store: ObservableObject {
     /// True when `then` will be called later.
     func leaving(then: @escaping () -> Void) -> Bool {
         lookJobs.values.forEach { $0.stop() }
-        if clearing != nil { whenCleared = then; stopClearing(); return true }
+        if clearing != nil { whenCleared = then; return true }
         if let job = scanJob, scanStarted != nil {
             job.stop()
             scanStarted = nil

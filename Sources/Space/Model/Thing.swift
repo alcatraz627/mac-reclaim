@@ -24,7 +24,7 @@ struct Thing: Identifiable, Equatable {
     var disk: Int64
     /// How sure `gives` is: the tool that clears it may keep what it still uses.
     var upTo = false
-    /// The command could not tell what it gives, so it counts for nothing until it is cleared.
+    /// The command could not tell what it gives, which is never its size on disk: it counts for nothing.
     var unknown = false
     var kids: [Thing] = []
     /// Newest write inside, seconds since 1970.
@@ -56,7 +56,7 @@ struct Thing: Identifiable, Equatable {
         for kind in report.kinds where (kind.bytes ?? 0) > 0 || kind.bytes == nil {
             if kind.id == "other" {
                 made += kind.items.map { item in
-                    Thing(id: "p:" + (item.path ?? item.id), section: .yours, name: short(item.name), gives: item.givesBack ?? item.bytes ?? 0,
+                    Thing(id: "p:" + (item.path ?? item.id), section: .yours, name: short(item.name), gives: item.givesBack ?? 0,
                           disk: item.bytes ?? 0, used: item.lastUsed, path: item.path, folder: item.path != nil)
                 }
             } else {
@@ -79,15 +79,14 @@ struct Thing: Identifiable, Equatable {
     private static func of(_ kind: Contract.Kind) -> Thing {
         let clear = kind.clear
         let section: Section = clear?.bulk == true ? .safe : clear != nil || kind.group == "download_again" ? .call : .stays
-        var thing = Thing(id: "k:" + kind.id, section: section, name: kind.name, gives: kind.givesBackClearable ?? kind.givesBack ?? kind.bytesClearable,
+        var thing = Thing(id: "k:" + kind.id, section: section, name: kind.name, gives: kind.givesBackClearable ?? 0,
                           disk: kind.bytes ?? 0, upTo: clear?.frees == "part", used: kind.items.compactMap(\.lastUsed).max(),
                           trash: clear?.to == "trash", lost: kind.lost, note: kind.note, path: kind.open)
         if kind.bytes == nil { thing.stays = "macOS would not show its size" }
-        // The Trash of a Mac full of copies can hold ten times what it gives, so its size is no answer.
-        else if kind.id == "trash", kind.givesBack == nil, thing.disk > 0 { thing.unknown = true; thing.gives = 0 }
+        else if clear != nil, kind.givesBackClearable == nil, thing.disk > 0 { thing.unknown = true }
         thing.kids = kind.items.map { item in
-            Thing(id: "i:\(kind.id)\u{0}\(item.id)", section: section, name: short(item.name), gives: item.givesBack ?? item.bytes ?? 0,
-                  disk: item.bytes ?? 0, upTo: thing.upTo, used: item.lastUsed, act: item.command == nil ? nil : .clear(kind: kind.id, item: item.id),
+            Thing(id: "i:\(kind.id)\u{0}\(item.id)", section: section, name: short(item.name), gives: item.givesBack ?? 0,
+                  disk: item.bytes ?? 0, upTo: thing.upTo, unknown: item.givesBack == nil && (item.bytes ?? 0) > 0, used: item.lastUsed, act: item.command == nil ? nil : .clear(kind: kind.id, item: item.id),
                   trash: thing.trash, lost: kind.lost, held: item.inUse, holders: item.heldBy ?? [], path: item.path)
         }
         if clear == nil {
@@ -98,8 +97,10 @@ struct Thing: Identifiable, Equatable {
             thing.kids = []
             thing.held = only?.held ?? kind.inUse
             thing.holders = only?.holders ?? []
-            thing.act = clear!.pick ? only.flatMap(\.act) : .clear(kind: kind.id, item: nil)
-            if clear!.pick, let only { thing.name = "\(kind.name): \(only.name)" }
+            // A tool clears its own store whole. Anything else goes by its item's name, so that what
+            // turned up since is not taken along.
+            thing.act = only?.act != nil && (clear!.pick || clear!.tool == nil) ? only!.act : clear!.pick ? nil : .clear(kind: kind.id, item: nil)
+            if clear!.pick, let only { (thing.gives, thing.unknown) = (only.gives, only.unknown); thing.name = "\(kind.name): \(only.name)" }
         } else {
             // The items' own sizes, so that ticking them all adds up to what is promised.
             thing.held = thing.kids.contains(where: \.ready) ? nil : kind.inUse
@@ -109,7 +110,7 @@ struct Thing: Identifiable, Equatable {
     }
 
     /// What the command found directly inside a folder.
-    static func inside(_ looked: Contract.Looked) -> [Thing] {
+    static func inside(_ looked: Contract.Looked, _ kinds: [Contract.Kind]) -> [Thing] {
         looked.entries.map { entry in
             var act: Act?
             if let command = entry.command {
@@ -117,9 +118,12 @@ struct Thing: Identifiable, Equatable {
                 if words.count >= 3, words[1] == "clear" { act = .clear(kind: words[2], item: words.count > 3 ? words[3] : nil) }
                 if words.count == 3, words[1] == "trash" { act = .trash(path: words[2]) }
             }
+            // A clear of an installer or a model moves it to the Trash, as its kind says.
+            var trash = entry.verdict == "trash"
+            if case .clear(let kind, _) = act { trash = kinds.first { $0.id == kind }?.clear?.to == "trash" }
             let held = entry.code == "in-use" || entry.code == "cannot-tell"
-            return Thing(id: "p:" + entry.path, section: .yours, name: entry.name, gives: entry.givesBack ?? entry.bytes ?? 0, disk: entry.bytes ?? 0,
-                         used: entry.lastUsed, act: act, trash: entry.verdict == "trash", lost: entry.verdict == "clear" ? entry.why ?? "" : "",
+            return Thing(id: "p:" + entry.path, section: .yours, name: entry.name, gives: entry.givesBack ?? 0, disk: entry.bytes ?? 0,
+                         unknown: act != nil && entry.givesBack == nil && (entry.bytes ?? 0) > 0, used: entry.lastUsed, act: act, trash: trash, lost: entry.verdict == "clear" ? entry.why ?? "" : "",
                          held: held ? entry.why : nil, holders: entry.heldBy, stays: entry.verdict == "stays" && !held ? entry.why : nil,
                          path: entry.path, folder: entry.type == "folder")
         }
@@ -144,7 +148,7 @@ enum Goal {
         guard let bytes else { return picked }
         let again = Set(kinds.filter { $0.group == "download_again" && $0.clear?.to == "gone" }.map { "k:" + $0.id })
         var sum = picked.reduce(Int64(0)) { $0 + $1.gives }
-        for thing in things.filter({ again.contains($0.id) }).flatMap(\.takes).filter({ $0.unused(days: 60, now: now) }).sorted(by: { ($0.used ?? 0) < ($1.used ?? 0) }) {
+        for thing in things.filter({ again.contains($0.id) }).flatMap(\.takes).filter({ $0.unused(days: 60, now: now) && !$0.unknown }).sorted(by: { ($0.used ?? 0) < ($1.used ?? 0) }) {
             if sum >= bytes { break }
             picked.append(thing)
             sum += thing.gives

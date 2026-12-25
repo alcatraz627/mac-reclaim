@@ -123,7 +123,8 @@ private struct ThingRow: View {
         let ticks = store.ticks(in: thing).sorted { $0.gives > $1.gives }
         if thing.act == nil, let first = ticks.first {
             let more = ticks.count > 1 ? " and \(ticks.count - 1) more" : ""
-            return Text("\(Words.bytes(ticks.reduce(0) { $0 + $1.gives })) ticked").foregroundColor(Theme.good).fontWeight(.semibold) + Text("  \(first.name)\(more)").foregroundColor(.secondary)
+            let sum = ticks.reduce(0) { $0 + $1.gives }
+            return Text(sum > 0 ? "\(Words.bytes(sum)) ticked" : "Ticked").foregroundColor(Theme.good).fontWeight(.semibold) + Text("  \(first.name)\(more)").foregroundColor(.secondary)
         }
         if thing.held != nil {
             return Text(thing.holders.isEmpty ? "In use" : "In use by \(Words.list(thing.holders))").foregroundColor(Theme.warn)

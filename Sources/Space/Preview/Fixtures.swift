@@ -21,13 +21,17 @@ enum Fixtures {
         var lookHangs = false
         var trashed: [[String: Any]] = []
         var history: [[String: Any]] = []
+        /// The whole answer of `put-back` or `empty`, when a test wants another one.
+        var answers: [String: String] = [:]
         var missing = false
     }
 
     /// Answers from a scenario instead of running anything.
     final class Fake: Runner, @unchecked Sendable {
-        let scenario: Scenario
+        var scenario: Scenario
         private var cleared = false
+        /// Jobs asked to stop, by their first word.
+        var stopped: [String] = []
         private var moved: [[String: Any]] = []
         var runs: [[String]] = []
         init(_ scenario: Scenario) { self.scenario = scenario }
@@ -35,15 +39,17 @@ enum Fixtures {
 
         private final class Job: Running, @unchecked Sendable {
             var isRunning = false
-            func stop() { isRunning = false }
+            var told: () -> Void = {}
+            func stop() { isRunning = false; told() }
         }
 
         func start(_ args: [String], line: @escaping @Sendable (String) -> Void, done: @escaping @Sendable (Exit) -> Void) -> Running {
             runs.append(args)
-            let job = Job()
+            let job = Job(), verb = args[0]
+            job.told = { [weak self] in self?.stopped.append(verb) }
             var lines: [String] = [], status: Int32 = 0, ends = true
             switch args.first {
-            case "-V": lines = ["zreclaim 1.3.0"]
+            case "-V": lines = ["zreclaim 1.5.0"]
             case "home" where args.contains("--kept"):
                 if let kept = cleared ? scenario.after ?? scenario.kept : scenario.kept { lines = kept }
                 else { lines = [Fixtures.json(["schema": 1, "ok": false, "code": "no-kept", "error": "home: no kept result"])]; status = 1 }
@@ -67,9 +73,9 @@ enum Fixtures {
             case "put-back", "empty":
                 let ids = args.dropFirst().filter { !$0.hasPrefix("-") }
                 moved.removeAll { ids.contains($0["id"] as! String) }
-                lines = [args[0] == "empty"
+                lines = [scenario.answers[args[0]] ?? (args[0] == "empty"
                     ? Fixtures.json(["schema": 1, "type": "emptied", "ok": true, "refused": [Any](), "freed_bytes": 5_000_000_000, "free_bytes": Int(327.7 * Fixtures.gb)])
-                    : Fixtures.json(["schema": 1, "type": "put-back", "ok": true, "refused": [Any](), "done": ids.map { ["id": $0, "path": "/x"] }])]
+                    : Fixtures.json(["schema": 1, "type": "put-back", "ok": true, "refused": [Any](), "done": ids.map { ["id": $0, "path": "/x"] }]))]
             default: status = 2
             }
             job.isRunning = !ends

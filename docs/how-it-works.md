@@ -26,7 +26,9 @@ has no rule of its own about what may go. The jobs the window is built around ar
 | Scan | `zreclaim home --json --fresh`: a `start` line, a `kind` line each, then `result` |
 | Stop, or quitting mid-scan | SIGTERM; zreclaim stops everything the scan started |
 | Going into a folder | `zreclaim look --json -- PATH`, once until the next scan |
-| Clear | `zreclaim clear KIND [ITEM...] -y --json` a kind at a time, then `zreclaim trash --json -- PATH...`; what is gone at once goes first. `--kept` again after each |
+| Clear | `zreclaim clear KIND ITEM... -y --json [--skip-missing]` a kind at a time, every tick by its item's name (a cache its own tool clears, and the Trash, go by the kind), then `zreclaim trash --json -- PATH...`; what is gone at once goes first. `--kept` again after each |
+| Stop during a clear | SIGTERM, from zreclaim 1.5: it finishes the item it is on and reports the rest as still here |
+| After a scan, with something ticked in a folder | `zreclaim look` for that folder again; Clear waits for it |
 | Cleared | `zreclaim history --json` and `zreclaim trashed --json` |
 | Put back, Empty now | `zreclaim put-back ID... --json`, `zreclaim empty ID... -y --json` |
 | Settings | `zreclaim -V` |

@@ -73,7 +73,7 @@ home folder (`ZRECLAIM_HOME`).
 1. `tests/run.sh` passes. A new promise has a check that fails without it.
 2. For a UI change, `--pictures` and read every state touched, dark and light.
 3. For a key or click, `--rehearse` it and read the picture.
-4. `python3 ~/.claude/scripts/standards/standards.py audit .` has 0 failures.
+4. `python3 ~/.claude/scripts/standards/standards.py audit .` has 0 failures. `suites.py breaks` (tests/suites.json) breaks each promise in a copy.
 5. Install, and have the real screen checked by someone who may use it.
 
 ## Release
@@ -85,7 +85,10 @@ Set `VERSION`, add the `CHANGELOG.md` entry, `tests/run.sh`, `./build.sh --insta
 
 - The app never deletes or moves a file. Clearing is `zreclaim clear`, a folder or file goes with `zreclaim trash`; both
   are asked once, with the lines ready to copy.
-- Empty now empties only what Space put in the Trash, by its record. It takes a second press.
+- Empty now deletes only what zreclaim moved to the Trash, by the names it gave out, whoever asked for the move. It takes a
+  second press, and asks again when the list changed in between.
+- A tick is on one thing, known by the command that takes it (`Thing.act`). A clear names each one; never the kind for a list.
+- What the command could not measure (`null`) is said to be unknown. Its size on disk never stands in for it.
 - A missing field or an unknown schema shows no figures, never half of them.
 - While a scan or a clear runs, no Clear is offered or run.
 - Safe to clear holds only kinds with `clear.bulk`.

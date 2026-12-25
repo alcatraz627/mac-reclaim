@@ -22,7 +22,7 @@ struct AskCard: View {
 
     var body: some View {
         Card(width: 452) {
-            Text("Clear \(Words.room(plan.gives))?").font(Theme.font(17, .semibold)).monospacedDigit()
+            Text(plan.gives > 0 ? "Clear \(Words.room(plan.gives))\(plan.unknown ? " and more" : "")?" : "Clear \(Words.count(plan.things.count, "thing"))?").font(Theme.font(17, .semibold)).monospacedDigit()
             let gone = plan.steps.filter { !$0.trash }, trash = plan.steps.filter(\.trash)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -42,9 +42,9 @@ struct AskCard: View {
     }
 
     /// A few things by name; hundreds of build folders as one line.
-    private func rows(_ step: Plan.Step) -> [(id: String, name: String, note: String, bytes: Int64)] {
+    private func rows(_ step: Plan.Step) -> [(id: String, name: String, note: String, bytes: Int64?)] {
         if step.things.count > 12 { return [(step.id, step.name, Words.count(step.things.count, "folder"), step.gives)] }
-        return step.things.map { ($0.id, $0.name, $0.lost, $0.gives) }
+        return step.things.map { ($0.id, $0.name, $0.lost, $0.unknown ? nil : $0.gives) }
     }
     private func lines(_ steps: [Plan.Step]) -> Int { steps.reduce(0) { $0 + rows($1).count } }
 
@@ -53,10 +53,11 @@ struct AskCard: View {
             HStack {
                 Text(title).font(Theme.font(12.5, .semibold))
                 Spacer()
-                Text(Words.bytes(steps.reduce(0) { $0 + $1.gives })).font(Theme.font(12.5, .semibold)).monospacedDigit()
+                let sum = steps.reduce(0) { $0 + $1.gives }
+                Text(sum > 0 ? Words.bytes(sum) : "").font(Theme.font(12.5, .semibold)).monospacedDigit()
             }
             .padding(.top, 8.pt).padding(.bottom, 4.pt)
-            ForEach(steps.flatMap(rows).sorted { $0.bytes > $1.bytes }, id: \.id) { row in
+            ForEach(steps.flatMap(rows).sorted { ($0.bytes ?? 0) > ($1.bytes ?? 0) }, id: \.id) { row in
                 HStack(spacing: 10.pt) {
                     Text(row.name).font(Theme.font(13, .medium)).lineLimit(1).truncationMode(.middle).layoutPriority(1)
                     Spacer(minLength: 4.pt)

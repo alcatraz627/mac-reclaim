@@ -190,7 +190,8 @@ enum Contract {
         var bytes: Int64?, givesBack: Int64?
         enum CodingKeys: String, CodingKey, CaseIterable { case schema, type, items, bytes, givesBack = "gives_back" }
     }
-    struct Back: Decodable, Equatable { var id: String, path: String }
+    /// `missing` is what of it was no longer in the Trash.
+    struct Back: Decodable, Equatable { var id: String, path: String, missing: [String]? }
     struct PutBack: Decodable, Equatable {
         var schema: Int, type: String, ok: Bool
         var done: [Back], refused: [Why]
@@ -199,8 +200,10 @@ enum Contract {
     struct Emptied: Decodable, Equatable {
         var schema: Int, type: String, ok: Bool
         var refused: [Why]
+        /// Ids that were no longer in the Trash.
+        var gone: [String]?
         var freedBytes: Int64, freeBytes: Int64
-        enum CodingKeys: String, CodingKey { case schema, type, ok, refused, freedBytes = "freed_bytes", freeBytes = "free_bytes" }
+        enum CodingKeys: String, CodingKey { case schema, type, ok, refused, gone, freedBytes = "freed_bytes", freeBytes = "free_bytes" }
         static let fields = ["schema", "type", "ok", "dry_run", "done", "gone", "refused", "bytes", "gives_back", "freed_bytes",
                              "free_before", "free_bytes"]
     }

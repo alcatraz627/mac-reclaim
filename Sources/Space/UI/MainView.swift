@@ -217,13 +217,13 @@ private struct Foot: View {
                 ProgressView().controlSize(.small)
                 Text("\(min(clearing.at + 1, clearing.plan.steps.count)) of \(clearing.plan.steps.count)").font(Theme.font(15, .semibold)).monospacedDigit()
                 Spacer()
-                if clearing.plan.steps.count > clearing.at + 1 {
+                if store.canStop || clearing.stopping {
                     Button { store.stopClearing() } label: { Label(clearing.stopping ? "Stopping" : "Stop after this one", systemImage: "stop.circle") }
                         .buttonStyle(QuietButton(tint: .primary)).disabled(clearing.stopping)
                 }
             } else {
                 let chosen = store.chosen, bytes = store.chosenBytes
-                Text(chosen.isEmpty ? "Nothing ticked" : "\(Words.room(bytes)) ticked").font(Theme.font(15, .semibold)).monospacedDigit()
+                Text(chosen.isEmpty ? "Nothing ticked" : bytes > 0 ? "\(Words.room(bytes)) ticked" : "Ticked, size not known").font(Theme.font(15, .semibold)).monospacedDigit()
                 if !chosen.isEmpty {
                     Text(Words.count(chosen.count, "thing")).font(Theme.font(13)).foregroundStyle(.secondary)
                     if let goal = store.goal, goal > 0, Double(bytes) < Double(goal) * 0.99 {
@@ -244,7 +244,7 @@ private struct Foot: View {
                         .help(errors.map { "\($0.kind): \($0.message)" }.joined(separator: "\n"))
                 }
                 Spacer()
-                Button { store.ask() } label: { Label(chosen.isEmpty ? "Clear" : "Clear \(Words.room(bytes))", systemImage: "trash") }
+                Button { store.ask() } label: { Label(bytes == 0 ? "Clear" : "Clear \(Words.room(bytes))", systemImage: "trash") }
                     .buttonStyle(MainButton()).disabled(chosen.isEmpty || store.busy)
                     .help(store.scanStarted != nil ? "After the scan" : "Clear what is ticked (⌘⏎)")
             }

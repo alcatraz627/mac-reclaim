@@ -173,11 +173,12 @@ private struct KidRow: View {
                 if thing.held != nil {
                     Text(thing.holders.isEmpty ? "In use" : "In use by \(Words.list(thing.holders))").font(Theme.font(11.5)).foregroundStyle(Theme.warn).lineLimit(1).help(thing.held!)
                 } else if let stays = thing.stays { Text(stays).font(Theme.font(11.5)).foregroundStyle(.secondary).lineLimit(1).help(stays) }
+                else if thing.unknown { Text("What it gives back is not known").font(Theme.font(11.5)).foregroundStyle(.secondary).lineLimit(1) }
                 else if Double(thing.gives) < Double(thing.disk) * 0.95 { Text("\(Words.bytes(thing.disk)) on disk, shared with a copy").font(Theme.font(11.5)).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 6.pt)
             if let used = thing.used { Text(Words.ago(used)).font(Theme.font(12)).foregroundStyle(.secondary).fixedSize().help(Words.exact(used)) }
-            Text(Words.bytes(thing.stays == nil ? thing.gives : thing.disk)).font(Theme.font(13, .semibold)).monospacedDigit().frame(width: 70.pt, alignment: .trailing)
+            Text(Words.bytes(thing.stays == nil && !thing.unknown ? thing.gives : thing.disk)).font(Theme.font(13, .semibold)).monospacedDigit().frame(width: 70.pt, alignment: .trailing)
                 .help(thing.gives < thing.disk ? "\(Words.bytes(thing.disk)) on disk, the rest is shared" : "")
             Image(systemName: "chevron.right").font(Theme.font(10, .semibold)).foregroundStyle(.tertiary).frame(width: 12.pt).opacity(store.canEnter(thing) ? 1 : 0)
         }
@@ -263,8 +264,8 @@ private struct ReceiptView: View {
                             Image(systemName: "checkmark").foregroundStyle(Theme.good).frame(width: 15.pt)
                             Text(line.name).font(Theme.font(13, .medium)).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 6.pt)
-                            if let after = line.after ?? (line.trash == nil ? nil : "In the Trash") { Text(after).font(Theme.font(12)).foregroundStyle(.secondary) }
-                            Text(Words.bytes(line.bytes)).font(Theme.font(13)).monospacedDigit().frame(width: 70.pt, alignment: .trailing)
+                            if let after = line.after ?? (line.trash == nil ? nil : line.part ? "Part of it, in the Trash" : "In the Trash") { Text(after).font(Theme.font(12)).foregroundStyle(.secondary) }
+                            Text(line.part ? "" : Words.bytes(line.bytes)).font(Theme.font(13)).monospacedDigit().frame(width: 70.pt, alignment: .trailing)
                         }
                     }
                 }
@@ -330,14 +331,15 @@ private struct Box<Content: View>: View {
 private struct TrashButtons: View {
     @ObservedObject var store: Store
     let ids: [String]
-    @State private var sure = false
+    /// What the first press was about. Anything else in the list since, and it asks again.
+    @State private var sure: [String] = []
     var body: some View {
         if !store.settling.isDisjoint(with: ids) { ProgressView().controlSize(.small) }
         else {
             Button { store.putBack(ids) } label: { Label("Put back", systemImage: "arrow.uturn.backward") }.buttonStyle(QuietButton(tint: .primary)).disabled(store.busy)
-            Button { if sure { store.empty(ids) } else { sure = true } } label: { Label(sure ? "Delete for good" : "Empty now", systemImage: "trash") }
-                .buttonStyle(QuietButton(tint: Theme.danger, rest: sure ? 0.16 : 0)).disabled(store.busy)
-                .onHover { if !$0 { sure = false } }
+            Button { if sure == ids { store.empty(ids) } else { sure = ids } } label: { Label(sure == ids ? "Delete for good" : "Empty now", systemImage: "trash") }
+                .buttonStyle(QuietButton(tint: Theme.danger, rest: sure == ids ? 0.16 : 0)).disabled(store.busy)
+                .onHover { if !$0 { sure = [] } }
         }
     }
 }
@@ -412,7 +414,7 @@ struct WaitingPane: View {
                     Spacer()
                     if store.trashed.count > 1 { TrashButtons(store: store, ids: store.trashed.map(\.id)) }
                 }
-                if store.trashed.isEmpty { Text("Nothing Space put there").font(Theme.font(13)).foregroundStyle(.secondary) }
+                if store.trashed.isEmpty { Text("Nothing waiting").font(Theme.font(13)).foregroundStyle(.secondary) }
                 if let trouble = store.trouble { Label(trouble, systemImage: "exclamationmark.triangle").font(Theme.font(12.5)).foregroundStyle(Theme.warn) }
                 ForEach(store.trashed) { item in
                     Box {

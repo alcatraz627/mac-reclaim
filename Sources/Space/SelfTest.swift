@@ -123,10 +123,10 @@ enum SelfTest {
         let plan = Plan(picked, kinds: store.kinds)
         check("the total on the button is what the plan gives back", plan?.gives == store.chosenBytes)
         check("a kind taken whole is asked for by its name", plan?.steps.contains { $0.argv == ["clear", "npm", "-y", "--json"] } == true)
-        check("one that lists only part of its items is never asked for whole", plan?.steps.first { $0.kind == "build-output" }?.argv.count == 194,
+        check("one that lists only part of its items is never asked for whole", plan?.steps.first { $0.kind == "build-output" }?.argv.count == 195,
               "\(plan?.steps.first { $0.kind == "build-output" }?.argv.count ?? 0)")
-        check("one that wants names gets names", plan?.steps.first { $0.kind == "ollama" }?.argv == ["clear", "ollama", "nomic-embed-text:latest", "gemma4:26b", "-y", "--json"]
-              || plan?.steps.first { $0.kind == "ollama" }?.argv == ["clear", "ollama", "gemma4:26b", "nomic-embed-text:latest", "-y", "--json"], "\(plan?.steps.first { $0.kind == "ollama" }?.argv ?? [])")
+        check("one that wants names gets names", plan?.steps.first { $0.kind == "ollama" }?.argv == ["clear", "ollama", "nomic-embed-text:latest", "gemma4:26b", "-y", "--json", "--skip-missing"]
+              || plan?.steps.first { $0.kind == "ollama" }?.argv == ["clear", "ollama", "gemma4:26b", "nomic-embed-text:latest", "-y", "--json", "--skip-missing"], "\(plan?.steps.first { $0.kind == "ollama" }?.argv ?? [])")
         store.want(50_000_000_000)
         check("pressed again it lets go", store.chosen.isEmpty && store.goal == nil)
         check("a name that starts with a dash goes after --", Plan.clear("installers", ["-a.dmg"]) == ["clear", "installers", "-y", "--json", "--", "-a.dmg"])
@@ -165,6 +165,8 @@ enum SelfTest {
         check("looking only clears nothing", store.clearing == nil && store.receipt?.went.isEmpty == true && store.receipt?.stayed.first?.why == "Looking only")
 
         clearing()
+        changing()
+        reporting()
 
         let scanning = posed(.init(kept: nil, scan: [Fixtures.start()], scanHangs: true))
         check("with no kept result it scans at once", scanning.scanStarted != nil && scanning.report?.groups.count == 5)
@@ -210,7 +212,7 @@ enum SelfTest {
         wait(5) { store.settling.isEmpty }
         check("put back is said on the receipt", store.receipt?.went.contains { $0.trash == "t1" && $0.after == "Put back" } == true)
 
-        var few = Receipt(); few.before = 100_000_000_000; few.now = 100_002_000_000
+        var few = Receipt(); few.gain = 2_000_000
         check("a few megabytes are no change", few.freed == 0)
 
         let held = posed(.init(clear: ["npm": [npm]], clearHangs: true))
@@ -239,14 +241,149 @@ enum SelfTest {
         check("Cleared lists what was cleared, and what still waits", past.past?.count == 1 && past.trashed.map(\.id) == ["a"] && past.trashed[0].due)
     }
 
+    private static func edited(_ line: String, _ change: (inout [String: Any]) -> Void) -> String {
+        var object = (try! JSONSerialization.jsonObject(with: Data(line.utf8))) as! [String: Any]
+        change(&object)
+        return Fixtures.json(object)
+    }
+
+    /// The Mac changes between a tick and a clear. Nothing goes that was not ticked, or not any more.
+    private static func changing() {
+        func fake(_ store: Store) -> Fixtures.Fake { store.runner as! Fixtures.Fake }
+        func model(_ id: String, _ days: Double, inUse: String? = nil) -> [String: Any] {
+            Fixtures.kind("ollama", "Ollama models", "download_again", 17, "Download again", items: [Fixtures.item("ollama", id, 17, path: "", days: days, inUse: inUse)], pick: true)
+        }
+        func others(_ kind: [String: Any]) -> [[String: Any]] { Fixtures.kinds().filter { $0["id"] as? String != kind["id"] as? String } + [kind] }
+
+        let all = posed()
+        all.toggle(all.thing("k:python-cache")!)
+        let argv = Plan(all.chosen, kinds: all.kinds)?.steps.first?.argv ?? []
+        check("every folder of a kind is still asked for by name, and one that vanished holds up none", argv.count == 8 && argv.contains("--skip-missing") && argv.contains("~/.cache/Python/old-site"), "\(argv)")
+
+        let one = posed(.init(kept: [Fixtures.result(others(model("old:7b", 183)))], scan: [Fixtures.result(others(model("new:7b", 0)))]))
+        one.toggle(one.thing("k:ollama")!)
+        let had = one.chosen.count
+        one.scan()
+        wait(5) { one.scanStarted == nil }
+        check("a new model does not take over the tick of the one it replaced", had == 1 && one.chosen.isEmpty, "\(one.chosen.map(\.name))")
+
+        let movies = "\(Fixtures.home)/Movies", folder = posed(.init(scan: [Fixtures.result()]))
+        folder.go("p:" + movies)
+        folder.toggle(folder.thing("p:\(movies)/trailer.mov")!)
+        folder.toggle(folder.thing("p:\(movies)/TV")!)
+        fake(folder).scenario.looks[movies] = Fixtures.looked(movies, [
+            Fixtures.entry(movies + "/trailer.mov", 5, verdict: "stays", code: "in-use", why: "running IINA", held: ["IINA"]), Fixtures.entry(movies + "/TV", 4, folder: true)])
+        folder.scan()
+        wait(5) { folder.scanStarted == nil && folder.checking.isEmpty }
+        check("what is ticked in a folder is looked at again after a scan", folder.chosen.map(\.name) == ["TV"] && folder.chosenBytes == 4_000_000_000, "\(folder.chosen.map(\.name))")
+
+        let held = Fixtures.result(others(Fixtures.kind("npm", "npm cache", "comes_back", 11.7, "Slower next install", items: [Fixtures.item("npm", "cache", 11.7, inUse: "running npm")], tool: "npm")))
+        let open = posed()
+        open.toggle(open.thing("k:npm")!); open.toggle(open.thing("k:go-build")!)
+        open.ask()
+        fake(open).scenario.kept = [held]
+        open.load(after: true)
+        wait(5) { open.asking?.steps.count == 1 }
+        check("an open question loses what is in use by now", open.asking?.steps.map(\.kind) == ["go-build"], "\(open.asking?.steps.map(\.name) ?? [])")
+
+        let late = posed(.init(clear: ["homebrew": [Fixtures.cleared("homebrew", done: ["cache"], freed: 3)], "go-build": [Fixtures.cleared("go-build", done: ["cache"], freed: 7.8)],
+                                       "npm": [Fixtures.cleared("npm", done: ["cache"], freed: 11.7)]], after: [held]))
+        ["k:npm", "k:go-build", "k:homebrew"].forEach { late.toggle(late.thing($0)!) }
+        late.ask()
+        if var plan = late.asking { plan.steps.sort { $0.gives < $1.gives }; late.asking = plan }
+        late.confirm()
+        wait(5) { late.receipt != nil }
+        check("a step whose thing came into use since the first is not run", !fake(late).runs.contains { $0.starts(with: ["clear", "npm"]) } && late.receipt?.went.count == 2 && late.receipt?.stayed.first?.why == "running npm", "\(String(describing: late.receipt))")
+
+        let cut = posed(.init(kept: [Fixtures.result(others(model("big:7b", 90)))], scan: [Fixtures.start(), Fixtures.kindLine(model("big:7b", 90, inUse: "loaded in Ollama"))]))
+        cut.toggle(cut.thing("k:ollama")!)
+        cut.scan()
+        wait(5) { cut.scanStarted == nil }
+        check("a scan that broke off still lets go of what it found in use", cut.chosen.isEmpty, "\(cut.chosen.map(\.name))")
+
+        let goal = posed(.init(scan: [Fixtures.result(Fixtures.kinds().filter { $0["id"] as? String != "npm" })]))
+        goal.want(0)
+        goal.scan()
+        wait(5) { goal.scanStarted == nil }
+        check("a goal is asked again of the new figures", goal.goal == 0 && !goal.chosen.isEmpty && !goal.chosen.contains { $0.id == "k:npm" })
+
+        let stop = posed(.init(clearHangs: true))
+        stop.toggle(stop.thing("i:ollama\u{0}gemma4:26b")!); stop.toggle(stop.thing("i:ollama\u{0}nomic-embed-text:latest")!)
+        stop.ask(); stop.confirm()
+        let offered = stop.canStop
+        stop.stopClearing()
+        check("a stop reaches a command that has several models left", offered && fake(stop).stopped == ["clear"], "\(offered) \(fake(stop).stopped)")
+
+        let leave = posed(.init(clear: ["npm": [Fixtures.cleared("npm", done: ["cache"], freed: 11.7)], "go-build": [Fixtures.cleared("go-build", done: ["cache"], freed: 7.8)]]))
+        leave.toggle(leave.thing("k:npm")!); leave.toggle(leave.thing("k:go-build")!)
+        leave.ask(); leave.confirm()
+        var left = false
+        let waits = leave.leaving { left = true }
+        wait(5) { left }
+        check("closing the window lets a confirmed clear finish", waits && left && leave.receipt?.went.count == 2 && leave.receipt?.stopped == false, "\(String(describing: leave.receipt))")
+    }
+
+    /// What is promised and what is reported, where the command knows less or did less than all.
+    private static func reporting() {
+        let downloads = "\(Fixtures.home)/Movies", dmg = "Some-Editor-With-A-Very-Long-Product-Name-arm64-universal-installer-4.12.0-beta.3.dmg"
+        var looks = Fixtures.looks
+        looks[downloads] = Fixtures.looked(downloads, [Fixtures.entry(downloads + "/" + dmg, 0.4, verdict: "clear", why: "Download again", command: "zreclaim clear installers " + dmg)])
+        let twice = posed(.init(clear: ["installers": [Fixtures.cleared("installers", done: [dmg], freed: 0, trashed: 0.4, to: "trash")]], looks: looks))
+        twice.toggle(twice.thing("k:installers")!)
+        twice.go("p:" + downloads)
+        let alias = twice.thing("p:\(downloads)/\(dmg)")!
+        twice.toggle(alias)
+        check("an installer ticked in its folder goes to the Trash too, and counts once", alias.trash && twice.chosen.count == 1 && twice.chosenLater == 400_000_000)
+        twice.ask(); twice.confirm()
+        wait(5) { twice.receipt != nil }
+        check("and no row of it stays ticked", twice.ticked.isEmpty, "\(twice.ticked.keys)")
+
+        var ollama = Fixtures.kinds().first { $0["id"] as? String == "ollama" }!, items = ollama["items"] as! [[String: Any]]
+        items[0]["gives_back"] = NSNull()
+        ollama["items"] = items
+        let blind = posed(.init(kept: [Fixtures.result([ollama])]))
+        blind.toggle(blind.thing("i:ollama\u{0}gemma4:26b")!)
+        check("a size that is not known promises nothing", blind.chosen.first?.unknown == true && blind.chosenBytes == 0 && blind.chosen[0].disk == 17_000_000_000)
+
+        let uv = Fixtures.kind("uv", "uv cache", "comes_back", 12.3, "Slower next install", items: [Fixtures.item("uv", "cache", 12.3)], tool: "uv cache prune", frees: "part")
+        let pruned = edited(Fixtures.cleared("uv", done: ["cache"], freed: 1)) { $0["gives_back"] = 12_300_000_000 }
+        let part = posed(.init(kept: [Fixtures.result([uv])], clear: ["uv": [pruned]]))
+        part.toggle(part.thing("k:uv")!); part.ask(); part.confirm()
+        wait(5) { part.receipt != nil }
+        check("a tool that keeps what is linked is said to have cleared what came back", part.receipt?.promised == 1_000_000_000 && part.receipt?.freed == 1_000_000_000, "\(String(describing: part.receipt))")
+
+        let broke = edited(Fixtures.cleared("android-emulators", done: [], freed: 0, to: "trash", failed: [["id": "Pixel_9_API_36", "why": "Permission denied"]])) {
+            $0["moved"] = [["id": "Pixel_9_API_36", "trash_id": "t9"]]
+        }
+        let half = posed(.init(clear: ["android-emulators": [broke]],
+                               answers: ["put-back": Fixtures.json(["schema": 1, "type": "put-back", "ok": true, "refused": [Any](), "done": [["id": "t9", "path": "/x", "missing": ["/a/Pixel.avd"]]]])]))
+        half.toggle(half.thing("k:android-emulators")!); half.ask(); half.confirm()
+        wait(5) { half.receipt != nil }
+        check("what moved in part can be put back, and is said to be in part", half.receipt?.waiting.map(\.trash) == ["t9"] && half.receipt?.went.first?.part == true && half.receipt?.stayed.count == 1, "\(String(describing: half.receipt))")
+        half.putBack(["t9"])
+        wait(5) { half.settling.isEmpty }
+        check("a put-back that lacked something says what", half.receipt?.went.first?.after == "Put back in part" && half.trouble?.contains("Pixel.avd") == true, half.trouble ?? "")
+
+        let emptied = Fixtures.json(["schema": 1, "type": "emptied", "ok": true, "refused": [Any](), "gone": ["t1"], "freed_bytes": 2_000_000_000, "free_bytes": 400_000_000_000])
+        let away = posed(.init(clear: ["huggingface": [Fixtures.cleared("huggingface", done: ["openai/whisper-large-v3-turbo"], freed: 0, trashed: 1.6, to: "trash")]], answers: ["empty": emptied]))
+        away.toggle(away.thing("i:huggingface\u{0}openai/whisper-large-v3-turbo")!); away.ask(); away.confirm()
+        wait(5) { away.receipt != nil }
+        away.empty(["other"])
+        wait(5) { away.settling.isEmpty }
+        check("emptying something else leaves this receipt's figure alone", away.receipt?.freed == 0 && away.receipt?.waiting.count == 1)
+        away.empty(["t1"])
+        wait(5) { away.settling.isEmpty }
+        check("what Finder had already removed is not called emptied, and the gain is the measured one", away.receipt?.went.first?.after == "Gone already" && away.receipt?.freed == 2_000_000_000, "\(String(describing: away.receipt))")
+    }
+
     // MARK: Keys
 
     private static func keys() {
         let store = posed()
         let look = LookStore(UserDefaults(suiteName: "dev.space.selftest")!)
-        func press(_ code: UInt16, _ letter: String = "", command: Bool = false) {
+        func press(_ code: UInt16, _ letter: String = "", command: Bool = false, held: Bool = false) {
             let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command ? .command : [], timestamp: 0, windowNumber: 0,
-                                     context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: code)!
+                                     context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: held, keyCode: code)!
             _ = KeyMap.handle(e, store: store, look: look, typing: false)
         }
         press(125); press(125)
@@ -256,6 +393,8 @@ enum SelfTest {
         check("right goes in, down moves there, space ticks", store.chosen.count == 1 && store.chosen[0].id.hasPrefix("i:ollama"), "\(store.chosen.map(\.name)) \(store.inner ?? "")")
         press(36, "\r", command: true)
         check("command return asks, and clears nothing yet", store.asking != nil && store.clearing == nil)
+        press(36, "\r", command: true, held: true)
+        check("and a key held down does not answer its own question", store.asking != nil && store.clearing == nil)
         press(53)
         check("escape closes the question", store.asking == nil && !store.trail.isEmpty)
         press(53); press(53)
@@ -417,7 +556,7 @@ enum SelfTest {
         store.asking = plan
         store.confirm()
         check("the clear runs the command shown", wait(90) { store.clearing == nil && store.receipt != nil }
-              && runner.runs.contains(["clear", "python-cache"] + everything + ["-y", "--json"]), "\(runner.runs.suffix(3))")
+              && runner.runs.contains(plan.steps[0].argv), "\(runner.runs.suffix(3))")
         let receipt = store.receipt
         check("the command refuses the folder in use, and says why", receipt?.stayed.count == 1 && receipt?.stayed[0].why?.contains("running tail") == true, "\(String(describing: receipt))")
         check("the dead folder is gone and the held one is not", !files.fileExists(atPath: "\(home)/.cache/Python\(home)/src/gone")

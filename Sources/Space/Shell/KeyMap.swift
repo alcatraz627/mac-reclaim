@@ -36,6 +36,9 @@ enum KeyMap {
         let code = Code(rawValue: event.keyCode)
         let letter = event.charactersIgnoringModifiers?.lowercased() ?? ""
 
+        // A key held down is one press: it must never ask and then answer.
+        if event.isARepeat, command && code == .ret || code == .space && !typing { return true }
+
         // While a card is up, only its own keys and the app's work.
         if let plan = store.asking {
             if code == .esc { store.asking = nil; return true }

@@ -18,6 +18,8 @@ struct Plan: Equatable {
     var steps: [Step]
     var things: [Thing] { steps.flatMap(\.things) }
     var gives: Int64 { steps.reduce(0) { $0 + $1.gives } }
+    /// Something in it cannot say what it gives back.
+    var unknown: Bool { things.contains(where: \.unknown) }
     var shown: String { steps.map(\.shown).joined(separator: "\n") }
 
     /// Nil when nothing in the list can go.
@@ -36,9 +38,9 @@ struct Plan: Equatable {
             var items: [String] = []
             for case .clear(_, let item?) in taken.compactMap(\.act) where !items.contains(item) { items.append(item) }
             let whole = taken.contains { $0.act == .clear(kind: id, item: nil) }
-            let free = Set(kind?.items.filter { $0.command != nil && $0.inUse == nil }.map(\.id) ?? [])
-            // All of a kind is asked for by its name: shorter, and right when one more turned up since.
-            if whole || (kind?.clear?.pick == false && !free.isEmpty && free.isSubset(of: items) && kind?.itemsTotal == kind?.items.count) { items = [] }
+            // Never the kind's name for a list of ticks: the command measures again, and would also take
+            // what turned up or was let go of since.
+            if whole { items = [] }
             return Step(name: kind?.name ?? id, argv: Plan.clear(id, items), things: taken, trash: taken[0].trash, kind: id)
         }
         if !paths.isEmpty {
@@ -50,7 +52,8 @@ struct Plan: Equatable {
 
     static func clear(_ kind: String, _ items: [String]) -> [String] {
         // An item that starts with a dash goes after "--", or it would be read as an option.
-        items.contains { $0.hasPrefix("-") } ? ["clear", kind, "-y", "--json", "--"] + items : ["clear", kind] + items + ["-y", "--json"]
+        let flags = ["-y", "--json"] + (items.count > 1 ? ["--skip-missing"] : [])
+        return items.contains { $0.hasPrefix("-") } ? ["clear", kind] + flags + ["--"] + items : ["clear", kind] + items + flags
     }
 }
 
@@ -65,17 +68,18 @@ struct Receipt: Equatable {
         var why: String?
         /// `Put back` or `Emptied`, once that has been done.
         var after: String?
+        /// Only some of it went, and the rest is listed as still here.
+        var part = false
     }
     var went: [Line] = []
     var stayed: [Line] = []
-    /// Empty room before the first command and after the last one.
-    var before: Int64?
-    var now: Int64?
+    /// What the commands measured, each across its own run. What else comes and goes on the Mac is not in it.
+    var gain: Int64 = 0
     var stopped = false
 
     /// The change in empty room, never the sum of sizes. The Mac writes a little on its own, so a
     /// few megabytes are no change.
-    var freed: Int64 { let d = (now ?? 0) - (before ?? 0); return abs(d) < 5_000_000 ? 0 : d }
+    var freed: Int64 { abs(gain) < 5_000_000 ? 0 : gain }
     /// What did not go, by the reason, so one reason for forty things is said once.
     var kept: [(why: String, names: [String])] {
         var out: [(why: String, names: [String])] = []
@@ -89,8 +93,9 @@ struct Receipt: Equatable {
     var promised: Int64 { went.filter { $0.trash == nil }.reduce(0) { $0 + $1.bytes } }
 
     mutating func add(_ step: Plan.Step, _ report: Contract.Cleared) {
-        before = before ?? report.freeBefore
-        now = report.freeBytes
+        gain += report.freedBytes
+        // A tool that keeps what is still linked gives less than its size: say what came, not what might have.
+        let most = step.things.contains(where: \.upTo) ? max(report.freedBytes, 0) : Int64.max
         let sizes = Dictionary(report.planned.map { ($0.id, $0.givesBack ?? $0.bytes ?? 0) }, uniquingKeysWith: { a, _ in a })
         let names = Dictionary(step.things.compactMap { t -> (String, String)? in
             if case .clear(_, let item?) = t.act { return (item, t.name) }; return nil
@@ -98,16 +103,16 @@ struct Receipt: Equatable {
         let trash = Dictionary((report.moved ?? []).map { ($0.id, $0.trashID) }, uniquingKeysWith: { a, _ in a })
         // Hundreds of build folders are one line; a few models are a line each.
         if report.done.count > 8 || names.isEmpty, !report.done.isEmpty, trash.isEmpty {
-            went.append(Line(id: step.id, name: step.name, bytes: report.givesBack ?? report.done.reduce(0) { $0 + (sizes[$1] ?? 0) }))
+            went.append(Line(id: step.id, name: step.name, bytes: min(report.givesBack ?? report.done.reduce(0) { $0 + (sizes[$1] ?? 0) }, most)))
         } else {
-            went += report.done.map { Line(id: step.id + $0, name: names[$0] ?? $0, bytes: sizes[$0] ?? 0, trash: trash[$0]) }
+            went += report.done.map { Line(id: step.id + $0, name: names[$0] ?? $0, bytes: min(sizes[$0] ?? 0, most), trash: trash[$0]) }
         }
+        // Moved in part and then refused: what did move can still be put back.
+        went += (report.moved ?? []).filter { !report.done.contains($0.id) }.map { Line(id: step.id + $0.id, name: names[$0.id] ?? $0.id, trash: $0.trashID, part: true) }
         stayed += (report.refused + report.failed).map { Line(id: step.id + $0.id, name: names[$0.id] ?? "\(step.name): \($0.id)", why: $0.why) }
     }
 
-    mutating func add(_ step: Plan.Step, _ report: Contract.Moved, free: Int64?) {
-        before = before ?? free
-        now = now ?? free
+    mutating func add(_ step: Plan.Step, _ report: Contract.Moved) {
         func name(_ path: String) -> String { step.things.first { $0.path == path }?.name ?? (path as NSString).lastPathComponent }
         went += report.done.map { Line(id: step.id + $0.path, name: name($0.path), bytes: $0.givesBack ?? $0.bytes ?? 0, trash: $0.id) }
         stayed += (report.refused + report.failed).map { Line(id: step.id + $0.path, name: name($0.path), why: $0.why) }

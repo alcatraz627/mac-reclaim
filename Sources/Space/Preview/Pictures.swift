@@ -30,6 +30,17 @@ enum Pictures {
             return Fixtures.kind("huggingface", "Hugging Face models", "download_again", 18.6, "Download again",
                                  items: Array((kind["items"] as! [[String: Any]]).dropFirst()), pick: true, to: "trash")
         }, free: 342.2)]
+        // Sizes the command could not tell, and a move that broke half way.
+        let blind = kinds.map { kind -> [String: Any] in
+            var kind = kind
+            if kind["id"] as! String == "trash" { kind["gives_back"] = NSNull(); kind["gives_back_clearable"] = NSNull() }
+            if kind["id"] as! String == "ollama" { kind["items"] = (kind["items"] as! [[String: Any]]).enumerated().map { at, item in at == 0 ? item.merging(["gives_back": NSNull()]) { $1 } : item } }
+            return kind
+        }
+        let half = Fixtures.json(["schema": 1, "type": "cleared", "ok": false, "kind": "android-emulators", "dry_run": false, "command": NSNull(), "to": "trash",
+                                  "planned": [["id": "Pixel_9_API_36", "bytes": 9_800_000_000]], "refused": [Any](), "done": [Any](),
+                                  "failed": [["id": "Pixel_9_API_36", "why": "Permission denied"]], "freed_bytes": 0, "trashed_bytes": 0, "free_before": 322_700_000_000,
+                                  "moved": [["id": "Pixel_9_API_36", "trash_id": "t9"]], "free_bytes": 322_700_000_000] as [String: Any])
         return [
             State(name: "01-open"),
             State(name: "02-goal-50", after: { $0.want(50_000_000_000) }),
@@ -63,6 +74,9 @@ enum Pictures {
             State(name: "28-nothing-to-clear", scenario: .init(kept: [Fixtures.result(nothing, free: 640)])),
             State(name: "29-not-installed", scenario: .init(missing: true)),
             State(name: "30-needs-newer", scenario: .init(kept: [#"{"schema":2,"type":"result"}"#])),
+            State(name: "32-ask-unknown", scenario: .init(kept: [Fixtures.result(blind)]), after: { s in s.toggle(s.thing("k:trash")!); s.toggle(s.thing("i:ollama\u{0}gemma4:26b")!); s.go("k:ollama"); s.ask() }),
+            State(name: "33-unknown-row", scenario: .init(kept: [Fixtures.result(blind)]), after: { s in s.toggle(s.thing("i:ollama\u{0}gemma4:26b")!); s.go("k:ollama") }),
+            State(name: "34-receipt-part", scenario: .init(clear: ["android-emulators": [half]]), after: { s in s.toggle(s.thing("k:android-emulators")!); s.ask(); s.confirm() }),
             State(name: "31-small-window", size: NSSize(width: 860, height: 560), after: { $0.go("k:ollama") }),
         ]
     }

@@ -20,6 +20,14 @@ The window is built around what you came to do, not around the command's groups.
 ### Removed
 - A Clear button on each group and kind.
 
+### Fixed
+- Only what was ticked goes. A folder or model that turned up, or came free, after the tick stays.
+- What came into use after the tick is let go of, also while the question is open and between two steps.
+- Stop works between two models or folders of one kind.
+- A cache tool that keeps what is still linked is credited with the room that came back, not with its whole size.
+- One folder that vanished no longer stops the clearing of the others.
+- Holding down ⌘Return cannot ask and answer.
+
 ## 0.1.0 (2026-12-25)
 
 ### Added
