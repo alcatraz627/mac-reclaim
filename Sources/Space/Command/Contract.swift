@@ -1,6 +1,6 @@
 import Foundation
 
-/// What `zreclaim home --json` and `zreclaim clear --json` print, as written down in
+/// What `zreclaim` prints under `--json`, as written down in
 /// `~/.claude/scripts/zreclaim/contract.md`. A line with a schema this build does not know, or with
 /// a field the contract promises and the line lacks, is refused whole: no half-read figures.
 enum Contract {
@@ -34,10 +34,14 @@ enum Contract {
         var changed: String?
         var inUse: String?
         var command: String?
-        enum CodingKeys: String, CodingKey, CaseIterable {
+        var givesBack: Int64?
+        var heldBy: [String]?
+        enum CodingKeys: String, CodingKey {
             case id, name, path, bytes, changed, command
-            case lastUsed = "last_used", inUse = "in_use"
+            case lastUsed = "last_used", inUse = "in_use", givesBack = "gives_back", heldBy = "held_by"
         }
+        static let keys: [CodingKeys] = [.id, .name, .path, .bytes, .lastUsed, .changed, .inUse, .command]
+        static let added: [CodingKeys] = [.givesBack, .heldBy]
     }
 
     struct Kind: Decodable, Equatable, Identifiable {
@@ -52,10 +56,16 @@ enum Contract {
         var items: [Item]
         var itemsTotal: Int
         var measuredAt: Double
-        enum CodingKeys: String, CodingKey, CaseIterable {
+        var givesBack: Int64?
+        var givesBackClearable: Int64?
+        enum CodingKeys: String, CodingKey {
             case id, name, owner, group, bytes, lost, clear, open, note, items
             case bytesClearable = "bytes_clearable", inUse = "in_use", itemsTotal = "items_total", measuredAt = "measured_at"
+            case givesBack = "gives_back", givesBackClearable = "gives_back_clearable"
         }
+        static let keys: [CodingKeys] = [.id, .name, .owner, .group, .bytes, .bytesClearable, .lost, .clear, .open, .note, .inUse,
+                                         .items, .itemsTotal, .measuredAt]
+        static let added: [CodingKeys] = [.givesBack, .givesBackClearable]
     }
 
     struct Unseen: Decodable, Equatable { var path: String, folders: Int }
@@ -87,7 +97,16 @@ enum Contract {
         }
     }
 
-    struct Done: Decodable, Equatable { var id: String; var bytes: Int64? }
+    struct Done: Decodable, Equatable {
+        var id: String
+        var bytes: Int64?
+        var givesBack: Int64?
+        enum CodingKeys: String, CodingKey { case id, bytes, givesBack = "gives_back" }
+    }
+    struct Went: Decodable, Equatable {
+        var id: String, trashID: String
+        enum CodingKeys: String, CodingKey { case id, trashID = "trash_id" }
+    }
     struct Why: Decodable, Equatable { var id: String, why: String }
 
     struct Cleared: Decodable, Equatable {
@@ -100,11 +119,114 @@ enum Contract {
         var done: [String]
         var failed: [Why]
         var freedBytes: Int64, trashedBytes: Int64, freeBefore: Int64, freeBytes: Int64
-        enum CodingKeys: String, CodingKey, CaseIterable {
-            case schema, type, ok, kind, command, to, planned, refused, done, failed
+        var givesBack: Int64?
+        /// What went to the Trash, and the name to put it back by.
+        var moved: [Went]?
+        enum CodingKeys: String, CodingKey {
+            case schema, type, ok, kind, command, to, planned, refused, done, failed, moved
             case dryRun = "dry_run", freedBytes = "freed_bytes", trashedBytes = "trashed_bytes"
-            case freeBefore = "free_before", freeBytes = "free_bytes"
+            case freeBefore = "free_before", freeBytes = "free_bytes", givesBack = "gives_back"
         }
+        static let keys: [CodingKeys] = [.schema, .type, .ok, .kind, .dryRun, .command, .to, .planned, .refused, .done, .failed,
+                                         .freedBytes, .trashedBytes, .freeBefore, .freeBytes]
+        static let added: [CodingKeys] = [.givesBack, .moved]
+    }
+
+    /// One thing directly inside a folder, and what may be done with it.
+    struct Entry: Decodable, Equatable, Identifiable {
+        var name: String, path: String, type: String
+        var bytes: Int64?, givesBack: Int64?
+        var lastUsed: Double?
+        /// `clear`, `trash` or `stays`.
+        var verdict: String
+        var code: String?, why: String?
+        var heldBy: [String]
+        var command: String?
+        var id: String { path }
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case name, path, type, bytes, verdict, code, why, command
+            case givesBack = "gives_back", lastUsed = "last_used", heldBy = "held_by"
+        }
+    }
+    struct Looked: Decodable, Equatable {
+        var schema: Int, type: String, path: String
+        var bytes: Int64?, givesBack: Int64?
+        var entries: [Entry]
+        var entriesTotal: Int
+        var unseen: [Unseen]
+        var judgedFrom: Double?
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case schema, type, path, bytes, entries, unseen
+            case givesBack = "gives_back", entriesTotal = "entries_total", judgedFrom = "judged_from"
+        }
+    }
+    struct MovedOne: Decodable, Equatable {
+        var id: String, path: String
+        var bytes: Int64?, givesBack: Int64?
+        enum CodingKeys: String, CodingKey { case id, path, bytes, givesBack = "gives_back" }
+    }
+    struct MovedNot: Decodable, Equatable { var path: String, why: String }
+    struct Moved: Decodable, Equatable {
+        var schema: Int, type: String, ok: Bool, dryRun: Bool
+        var done: [MovedOne]
+        var refused: [MovedNot], failed: [MovedNot]
+        var bytes: Int64?, givesBack: Int64?
+        enum CodingKeys: String, CodingKey { case schema, type, ok, done, refused, failed, bytes, dryRun = "dry_run", givesBack = "gives_back" }
+        static let fields = ["schema", "type", "ok", "dry_run", "planned", "done", "refused", "failed", "bytes", "gives_back"]
+    }
+    /// Something zreclaim put in the Trash and still remembers.
+    struct TrashedItem: Decodable, Equatable, Identifiable {
+        var id: String, name: String, from: String
+        var kind: String?
+        var bytes: Int64?, givesBack: Int64?
+        var at: Double, until: Double, due: Bool
+        /// `in-trash`, `gone` or `unknown`.
+        var state: String
+        enum CodingKeys: String, CodingKey, CaseIterable { case id, name, from, kind, bytes, at, until, due, state, givesBack = "gives_back" }
+    }
+    struct Trashed: Decodable, Equatable {
+        var schema: Int, type: String
+        var items: [TrashedItem]
+        var bytes: Int64?, givesBack: Int64?
+        enum CodingKeys: String, CodingKey, CaseIterable { case schema, type, items, bytes, givesBack = "gives_back" }
+    }
+    struct Back: Decodable, Equatable { var id: String, path: String }
+    struct PutBack: Decodable, Equatable {
+        var schema: Int, type: String, ok: Bool
+        var done: [Back], refused: [Why]
+        enum CodingKeys: String, CodingKey, CaseIterable { case schema, type, ok, done, refused }
+    }
+    struct Emptied: Decodable, Equatable {
+        var schema: Int, type: String, ok: Bool
+        var refused: [Why]
+        var freedBytes: Int64, freeBytes: Int64
+        enum CodingKeys: String, CodingKey { case schema, type, ok, refused, freedBytes = "freed_bytes", freeBytes = "free_bytes" }
+        static let fields = ["schema", "type", "ok", "dry_run", "done", "gone", "refused", "bytes", "gives_back", "freed_bytes",
+                             "free_before", "free_bytes"]
+    }
+    struct PastItem: Decodable, Equatable, Identifiable {
+        var id: String, name: String
+        var bytes: Int64?, givesBack: Int64?
+        var trashID: String?, state: String?
+        enum CodingKeys: String, CodingKey { case id, name, bytes, state, givesBack = "gives_back", trashID = "trash_id" }
+    }
+    /// One clear, move or empty, as it was kept.
+    struct Past: Decodable, Equatable {
+        var at: Double, verb: String
+        var kind: String?, name: String?, to: String
+        var promisedGivesBack: Int64?
+        var freedBytes: Int64
+        var done: [PastItem], kept: [Why]
+        enum CodingKeys: String, CodingKey {
+            case at, verb, kind, name, to, done, kept, promisedGivesBack = "promised_gives_back", freedBytes = "freed_bytes"
+        }
+        static let fields = ["at", "verb", "kind", "name", "to", "promised_bytes", "promised_gives_back", "freed_bytes",
+                             "free_before", "free_bytes", "done", "kept"]
+    }
+    struct History: Decodable, Equatable {
+        var schema: Int, type: String
+        var entries: [Past]
+        enum CodingKeys: String, CodingKey, CaseIterable { case schema, type, entries }
     }
 
     struct Refusal: Decodable, Equatable {
@@ -114,6 +236,7 @@ enum Contract {
 
     enum Line: Equatable {
         case start(Start), kind(Kind), result(Result), cleared(Cleared), refusal(Refusal)
+        case looked(Looked), moved(Moved), trashed(Trashed), putBack(PutBack), emptied(Emptied), history(History)
         /// Not JSON: something a shell printed on the way.
         case noise
     }
@@ -159,8 +282,17 @@ enum Contract {
             for kind in object["kinds"] as? [[String: Any]] ?? [] { try requireKind(kind) }
             return .result(try decode(Result.self, data))
         case "cleared":
-            try require(object, Cleared.CodingKeys.allCases)
+            try require(object, Cleared.keys)
             return .cleared(try decode(Cleared.self, data))
+        case "looked":
+            try require(object, Looked.CodingKeys.allCases)
+            for entry in object["entries"] as? [[String: Any]] ?? [] { try require(entry, Entry.CodingKeys.allCases) }
+            return .looked(try decode(Looked.self, data))
+        case "moved": return .moved(try decode(Moved.self, data))
+        case "trashed": return .trashed(try decode(Trashed.self, data))
+        case "put-back": return .putBack(try decode(PutBack.self, data))
+        case "emptied": return .emptied(try decode(Emptied.self, data))
+        case "history": return .history(try decode(History.self, data))
         default:
             throw Fault.missing("type")
         }
@@ -169,9 +301,9 @@ enum Contract {
     private struct Wrapped: Decodable { var kind: Kind }
 
     private static func requireKind(_ kind: [String: Any]) throws {
-        try require(kind, Kind.CodingKeys.allCases)
+        try require(kind, Kind.keys)
         if let clear = kind["clear"] as? [String: Any] { try require(clear, Clear.CodingKeys.allCases) }
-        for item in kind["items"] as? [[String: Any]] ?? [] { try require(item, Item.CodingKeys.allCases) }
+        for item in kind["items"] as? [[String: Any]] ?? [] { try require(item, Item.keys) }
     }
 
     private static func require<K: CodingKey>(_ object: [String: Any], _ keys: [K]) throws {
@@ -183,13 +315,19 @@ enum Contract {
         catch { throw Fault.unreadable(String(describing: error)) }
     }
 
-    /// The field names this build reads, by the name contract.md gives each list.
+    /// The field names this build knows, by the name contract.md gives each list.
     static var fields: [String: [String]] {
         func names<K: CodingKey & CaseIterable>(_ keys: K.Type) -> [String] { K.allCases.map(\.stringValue) }
         return ["start": names(Start.CodingKeys.self), "start_group": names(StartGroup.CodingKeys.self),
                 "result": names(Result.CodingKeys.self), "group": names(Group.CodingKeys.self),
-                "kind": names(Kind.CodingKeys.self), "clear": names(Clear.CodingKeys.self),
-                "item": names(Item.CodingKeys.self), "cleared": names(Cleared.CodingKeys.self),
-                "refusal": names(Refusal.CodingKeys.self)]
+                "kind": Kind.keys.map(\.stringValue), "clear": names(Clear.CodingKeys.self),
+                "item": Item.keys.map(\.stringValue), "cleared": Cleared.keys.map(\.stringValue),
+                "refusal": names(Refusal.CodingKeys.self), "looked": names(Looked.CodingKeys.self),
+                "entry": names(Entry.CodingKeys.self), "moved": Moved.fields, "trashed": names(Trashed.CodingKeys.self),
+                "trashed_item": names(TrashedItem.CodingKeys.self), "put-back": names(PutBack.CodingKeys.self),
+                "emptied": Emptied.fields, "history": names(History.CodingKeys.self), "history_entry": Past.fields]
     }
+    /// The same, for fields added to a list that was there before.
+    static let added: [String: [String]] = ["kind": Kind.added.map(\.stringValue), "item": Item.added.map(\.stringValue),
+                                            "cleared": Cleared.added.map(\.stringValue)]
 }

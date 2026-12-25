@@ -7,54 +7,63 @@ enum Pictures {
     struct State {
         let name: String
         var scenario = Fixtures.Scenario()
-        var size = NSSize(width: 900, height: 760)
+        var size = NSSize(width: 1060, height: 720)
         var after: (Store) -> Void = { _ in }
     }
 
     static var states: [State] {
         let kinds = Fixtures.kinds()
         let partial = [Fixtures.start()] + kinds.prefix(9).map(Fixtures.kindLine)
-        let nothing = [
-            Fixtures.kind("trash", "Trash", "dead", 0, "What you threw away, for good", bulk: false, note: "Empty"),
-            Fixtures.kind("claude-transcripts", "Claude transcripts", "only_copy", 49.3, "Gone for good", clear: false),
-            Fixtures.kind("other", "Largest folders with no rule", "not_known", 120, "Depends on the folder", clear: false),
-        ]
-        let npm = Fixtures.cleared("npm", done: ["cache"], freed: 11.7)
-        let failed = Fixtures.cleared("build-output", done: ["~/Code/project-1/dist"], freed: 0.1,
-                                      refused: [["id": "~/Code/project-2/dist", "why": "running node"]],
-                                      failed: [["id": "~/Code/project-3/dist", "why": "Permission denied"]])
+        let nothing = [Fixtures.kind("claude-transcripts", "Claude transcripts", "only_copy", 49.3, "Gone for good", clear: false)]
+        let go = Fixtures.cleared("go-build", done: ["cache"], freed: 7.8, after: 11.7), npm = Fixtures.cleared("npm", done: ["cache"], freed: 11.7)
+        let hf = Fixtures.cleared("huggingface", done: ["black-forest-labs/FLUX.1-schnell"], freed: 0, trashed: 31.2, to: "trash", after: 19.5)
+        let python = Fixtures.cleared("python-cache", done: ["~/.cache/Python/tmp/agent-7f3a"], freed: 2.6,
+                                      refused: [["id": "~/.cache/Python/tmp/scratch-91", "why": "running tail"]],
+                                      failed: [["id": "~/.cache/Python/old-site", "why": "Permission denied"]])
+        let locked = Fixtures.json(["schema": 1, "ok": false, "code": "locked", "error": "another clear is running, nothing cleared"])
+        let past = [Fixtures.past("clear", "npm cache", 11.7, days: 0.1, done: [("~/.npm/_cacache", 11.7, nil)]),
+                    Fixtures.past("trash", nil, 0, days: 2, done: [("Screen recordings", 18.4, "in-trash"), ("TV", 9.8, "put-back")]),
+                    Fixtures.past("clear", "Compiled Python, source gone", 2.6, days: 9, done: [("agent-7f3a", 2.6, nil)], kept: [["id": "scratch-91", "why": "running tail"]])]
+        let waiting = [Fixtures.waiting("\(Fixtures.home)/Movies/Screen recordings", 18.4, id: "a", days: 2), Fixtures.waiting("\(Fixtures.home)/old-export.zip", 3.1, id: "b", days: 8)]
+        let less = [Fixtures.result(kinds.filter { !["npm", "go-build"].contains($0["id"] as! String) }.map { kind in
+            guard kind["id"] as! String == "huggingface" else { return kind }
+            return Fixtures.kind("huggingface", "Hugging Face models", "download_again", 18.6, "Download again",
+                                 items: Array((kind["items"] as! [[String: Any]]).dropFirst()), pick: true, to: "trash")
+        }, free: 342.2)]
         return [
-            State(name: "01-first-scan", scenario: .init(kept: nil, scan: [Fixtures.start()], scanHangs: true)),
-            State(name: "02-scanning", scenario: .init(kept: nil, scan: partial, scanHangs: true)),
-            State(name: "03-rescan", scenario: .init(scan: partial, scanHangs: true), after: { $0.scan() }),
-            State(name: "04-done"),
-            State(name: "05-nothing-to-clear", scenario: .init(kept: [Fixtures.result(nothing, free: 640)])),
-            State(name: "06-no-full-disk-access", scenario: .init(kept: [Fixtures.result(Fixtures.kinds(noAccess: true), unseen: 37, by: "terminal")])),
-            State(name: "07-open-items", after: { s in s.jump(toKind: "ollama"); s.tickByName("ollama", "gemma4:26b") }),
-            State(name: "08-confirm-kind", after: { s in s.ask(Plan.kind(s.kind("npm")!)) }),
-            State(name: "09-confirm-group", after: { s in s.ask(Plan.group(s.groups[1], kinds: s.report!.kinds)) }),
-            State(name: "10-confirm-ticked", after: { s in s.ask(Plan.kind(s.kind("huggingface")!, items: ["black-forest-labs/FLUX.1-schnell"])) }),
-            State(name: "11-clearing", scenario: .init(clearHangs: true), after: { s in s.ask(Plan.group(s.groups[1], kinds: s.report!.kinds)); s.confirm() }),
-            State(name: "12-cleared", scenario: .init(clear: ["npm": [npm]], after: [Fixtures.result(kinds.filter { $0["id"] as? String != "npm" }, free: 334.4)]), after: { s in s.ask(Plan.kind(s.kind("npm")!)); s.confirm() }),
-            State(name: "13-cleared-to-trash", scenario: .init(clear: ["installers": [Fixtures.cleared("installers", done: ["x.dmg"], freed: 0, trashed: 0.4, to: "trash")]]),
-                  after: { s in s.ask(Plan.kind(s.kind("installers")!, items: [s.kind("installers")!.items[0].id])); s.confirm() }),
-            State(name: "14-failed-clear", scenario: .init(clear: ["build-output": [failed]]), after: { s in s.ask(Plan.kind(s.kind("build-output")!)); s.confirm() }),
-            State(name: "15-refused-lock", scenario: .init(clear: ["npm": [Fixtures.json(["schema": 1, "ok": false, "code": "locked", "error": "another clear is running, nothing cleared"])]]),
-                  after: { s in s.ask(Plan.kind(s.kind("npm")!)); s.confirm() }),
-            State(name: "16-long-list", after: { s in s.jump(toKind: "build-output") }),
-            State(name: "17-long-names", after: { s in s.setOpen("python-cache", true); s.setOpen("installers", true); s.select(Row.kindID("python-cache")) }),
-            State(name: "18-search", after: { s in s.query = "code" }),
-            State(name: "19-search-none", after: { s in s.query = "zzzz" }),
-            State(name: "20-settings", after: { s in s.overlay = .settings }),
-            State(name: "21-keys", after: { s in s.overlay = .keys }),
-            State(name: "22-not-installed", scenario: .init(missing: true)),
-            State(name: "23-scan-failed", scenario: .init(scan: [Fixtures.start()]), after: { $0.scan() }),
-            State(name: "24-needs-newer", scenario: .init(kept: [#"{"schema":2,"type":"result"}"#])),
-            State(name: "26-first-scan-failed", scenario: .init(kept: nil, scan: [])),
-            State(name: "27-search-part", after: { s in s.query = "project-1"; s.select(Row.kindID("build-output")) }),
-            State(name: "28-confirm-emulator", after: { s in s.ask(Plan.kind(s.kind("android-emulators")!, items: ["Pixel_9_API_36"])) }),
-            State(name: "29-confirm-dead", after: { s in s.ask(Plan.group(s.groups[0], kinds: s.report!.kinds)) }),
-            State(name: "25-small-window", size: NSSize(width: 760, height: 560), after: { s in s.setOpen("ollama", true) }),
+            State(name: "01-open"),
+            State(name: "02-goal-50", after: { $0.want(50_000_000_000) }),
+            State(name: "03-goal-100-short", after: { $0.want(100_000_000_000) }),
+            State(name: "04-models", after: { $0.go("k:ollama") }),
+            State(name: "05-folder", after: { $0.go("p:/Users/sam/Movies") }),
+            State(name: "06-folder-deeper", after: { s in s.go("p:/Users/sam/Movies", "p:/Users/sam/Movies/Screen recordings"); s.toggle(s.thing("p:/Users/sam/Movies/Screen recordings/demo-take-1.mov")!) }),
+            State(name: "07-in-use", after: { $0.go("k:uv") }),
+            State(name: "08-trash-less-back", after: { $0.go("k:trash") }),
+            State(name: "09-stays", scenario: .init(kept: [Fixtures.result(unseen: 37, by: "terminal")]), after: { $0.go(Thing.outside) }),
+            State(name: "10-ask", after: { s in s.want(50_000_000_000); s.toggle(s.thing("i:huggingface\u{0}black-forest-labs/FLUX.1-schnell")!); s.ask() }),
+            State(name: "11-clearing", scenario: .init(clearHangs: true), after: { s in s.want(0); s.ask(); s.confirm() }),
+            State(name: "12-receipt", scenario: .init(clear: ["npm": [npm], "go-build": [go], "huggingface": [hf]], after: less),
+                  after: { s in ["k:npm", "k:go-build", "i:huggingface\u{0}black-forest-labs/FLUX.1-schnell"].forEach { s.toggle(s.thing($0)!) }; s.ask(); s.confirm() }),
+            State(name: "13-receipt-kept", scenario: .init(clear: ["python-cache": [python], "npm": [locked]]),
+                  after: { s in s.toggle(s.thing("k:python-cache")!); s.toggle(s.thing("k:npm")!); s.ask(); s.confirm() }),
+            State(name: "14-cleared", scenario: .init(trashed: waiting, history: past), after: { $0.page = .past }),
+            State(name: "15-cleared-none", after: { $0.page = .past }),
+            State(name: "16-long-list", after: { $0.go("k:build-output") }),
+            State(name: "17-search", after: { $0.query = "gemma" }),
+            State(name: "18-search-none", after: { $0.query = "zzzz" }),
+            State(name: "19-folder-refused", after: { $0.go("p:/Users/sam/Library/Application Support/Claude") }),
+            State(name: "20-folder-reading", scenario: .init(lookHangs: true), after: { $0.go("p:/Users/sam/Movies") }),
+            State(name: "21-settings", after: { $0.overlay = .settings }),
+            State(name: "22-keys", after: { $0.overlay = .keys }),
+            State(name: "23-first-scan", scenario: .init(kept: nil, scan: [Fixtures.start()], scanHangs: true)),
+            State(name: "24-scanning", scenario: .init(kept: nil, scan: partial, scanHangs: true)),
+            State(name: "25-rescan", scenario: .init(scan: partial, scanHangs: true), after: { $0.scan() }),
+            State(name: "26-scan-failed", scenario: .init(scan: [Fixtures.start()]), after: { $0.scan() }),
+            State(name: "27-first-scan-failed", scenario: .init(kept: nil, scan: [])),
+            State(name: "28-nothing-to-clear", scenario: .init(kept: [Fixtures.result(nothing, free: 640)])),
+            State(name: "29-not-installed", scenario: .init(missing: true)),
+            State(name: "30-needs-newer", scenario: .init(kept: [#"{"schema":2,"type":"result"}"#])),
+            State(name: "31-small-window", size: NSSize(width: 860, height: 560), after: { $0.go("k:ollama") }),
         ]
     }
 
@@ -65,11 +74,11 @@ enum Pictures {
         defaults.removePersistentDomain(forName: "dev.space.pictures")
         let look = LookStore(defaults)
         var list = states
-        if live { list = [State(name: "live"), State(name: "live-open", after: { s in s.setOpen("ollama", true); s.setOpen("other", true) })] }
+        if live { list = [State(name: "live"), State(name: "live-50", after: { $0.want(50_000_000_000) }), State(name: "live-models", after: { $0.go("k:ollama") })] }
         if let only { list = list.filter { only.split(separator: ",").contains(where: $0.name.contains) } }
         for state in list {
             var sizes: [(SettingsKit.Size, String)] = [(.medium, "")]
-            if ["04-done", "07-open-items", "live"].contains(state.name) { sizes += [(.small, "-small"), (.large, "-large")] }
+            if ["01-open", "04-models", "live"].contains(state.name) { sizes += [(.small, "-small"), (.large, "-large")] }
             for (size, mark) in sizes {
                 for scheme in [SettingsKit.Look.dark, .light] {
                     autoreleasepool {

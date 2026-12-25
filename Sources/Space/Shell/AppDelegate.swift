@@ -28,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, @pre
         }
         let window = Self.makeWindow(store: store, look: look)
         window.delegate = self
-        window.setFrameAutosaveName("main")
+        window.setFrameAutosaveName("room")
         DockPresence.decorate(window)
         self.window = window
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -46,19 +46,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, @pre
     }
 
     /// The window, also used out of sight by the pictures and rehearsals.
-    static func makeWindow(store: Store, look: LookStore, size: NSSize = NSSize(width: 900, height: 760), stage: Bool = false) -> NSWindow {
+    static func makeWindow(store: Store, look: LookStore, size: NSSize = NSSize(width: 1060, height: 720), stage: Bool = false) -> NSWindow {
         let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         let window: NSWindow = stage
             ? KitRehearsal.Stage(contentRect: NSRect(origin: NSPoint(x: 60, y: 60), size: size), styleMask: style, backing: .buffered, defer: false)
             : NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: style, backing: .buffered, defer: false)
         window.title = "Space"
         window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         let host = NSHostingController(rootView: RootView(store: store, look: look))
         host.sizingOptions = []
         window.contentViewController = host
         window.setContentSize(size)
-        window.contentMinSize = NSSize(width: 760, height: 560)
+        window.contentMinSize = NSSize(width: 860, height: 560)
         if !stage { window.center() }
         return window
     }

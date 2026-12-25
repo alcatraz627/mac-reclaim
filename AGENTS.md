@@ -4,16 +4,38 @@ Reader: an agent about to change this repo.
 
 ## Intent
 
-Say in ten seconds what fills the disk and what is lost if each thing goes, and give room back safely.
-Compact rows, comfortable spacing; the focal point is the ring at the top. Owner, 2026-12-25: "ensure it
+Answer one question: what do I let go, and how much room do I really get? In ten seconds a stranger can say
+how much is free, how much more is one press away, and what the big things are. Owner, 2026-12-25: "ensure it
 doesn't fight or contradict the underlying cli too".
+
+## Jobs
+
+Each one starts and ends inside the window. A change that breaks a row here is a regression, whatever the tests say.
+
+| Job | From | To |
+|---|---|---|
+| S1 | "I need 50 GB" | Press 50 GB: the safest things are ticked until it is reached, and what is short is said with the next thing to look at. Clear. The free figure is higher by what was promised |
+| S2 | "What is the biggest thing, can it go?" | The blocks. Press one: what it is, and a yes, a no with the reason, or a way inside |
+| S3 | "What did I just clear?" | A receipt: each thing, what came back, what stayed and why, what to do next. Kept under Cleared |
+| S4 | "Old models and games" | Your call, longest untouched first, one press ticks the old ones |
+| S5 | "What is in this folder?" | Press it, go in as deep as needed, tick what goes |
+| S6 | "I changed my mind" | Untick, Stop between two things, Put back from the Trash |
+| S7 | "Why can this not go?" | The program that holds it, by name, and Look again |
+
+| Rule | Why |
+|---|---|
+| The unit is a thing a person names: one model, one game, one folder | `gemma4:26b`, 17 GB and 6 months old, was two presses deep in 0.1.0 |
+| The size on a row is what it gives back. When that is less than its size on disk, the details say both | The Trash said 41.9 GB and gave 3 |
+| One total, one Clear. Ticking is free, clearing asks once | 0.1.0 had twelve Clear buttons, none of them an answer |
+| "Free now" is measured before and after, never a sum of sizes | Files can share their blocks with a copy |
+| "I need N GB" takes only what is rebuilt, then what can be downloaded again and is untouched for two months. It falls short rather than reach further | Nobody's data goes on a round figure |
 
 ## Who owns what
 
 | Thing | Owner |
 |---|---|
-| Kinds, names, groups, order, sizes, `lost` words, in-use, what may be cleared together, every deletion, the lock, the kept result | `zreclaim` (`~/.claude/scripts/zreclaim/`, `contract.md` is its JSON) |
-| Colour, symbols, the ring, search, keys, when to ask | Space |
+| Kinds, names, groups, order, sizes, what comes back, `lost` words, in-use and by whom, what may be cleared together, what may go to the Trash, every deletion and put-back, the history, the lock, the kept result | `zreclaim` (`~/.claude/scripts/zreclaim/`, `contract.md` is its JSON) |
+| The four sections, the blocks, search, keys, what a goal ticks, when to ask | Space |
 
 A gap is fixed in `zreclaim`, with a test there. Never delete a file from Swift, never add a rule about
 what may go, and never parse the printed text.
@@ -57,22 +79,25 @@ home folder (`ZRECLAIM_HOME`).
 ## Release
 
 Set `VERSION`, add the `CHANGELOG.md` entry, `tests/run.sh`, `./build.sh --install`, commit, tag,
-`~/.claude/conventions/release-notes.md`. The repo has no remote yet.
+`~/.claude/conventions/release-notes.md`.
 
 ## Constraints
 
-- The app never deletes a file. Clearing is `zreclaim clear`, shown as it will run, asked once.
+- The app never deletes or moves a file. Clearing is `zreclaim clear`, a folder or file goes with `zreclaim trash`; both
+  are asked once, with the lines ready to copy.
+- Empty now empties only what Space put in the Trash, by its record. It takes a second press.
 - A missing field or an unknown schema shows no figures, never half of them.
 - While a scan or a clear runs, no Clear is offered or run.
-- A group button takes only kinds with `clear.bulk`. While searching, no button clears more than is shown.
-- Sizes count 1000, and the free figure is Finder's (`zreclaim` works it out), so macOS, the terminal and\n  Space show one number.
+- Safe to clear holds only kinds with `clear.bulk`.
+- A tick stands only on something still there and still free: a new result drops the others.
+- Sizes count 1000, and the free figure is Finder's (`zreclaim` works it out), so macOS, the terminal and
+  Space show one number.
 - Names of folders and tools only; never a file's contents.
 - Closing the window quits; a clear finishes first, a scan is stopped with everything it started.
 - No menu bar icon, login item, LaunchAgent or background work.
 - Sleeping cost: nothing runs on a timer except the elapsed count while a scan or clear is visible.
-- Flair to keep: the ring that lights a kind from the list and the list from the ring (living data);
-  slices and rows gliding as things are found and cleared, and the tick that draws itself (motion);
-  the translucent header (material); the icon, a ring of the five cost colours (identity).
+- Flair to keep: the blocks and the strip drawn from the disk, striped where something is ticked to go (living data);
+  both gliding as things are found, ticked and cleared (motion); the icon, a ring of the cost colours (identity).
 
 ## Differs from the Mac app standard
 
@@ -80,6 +105,6 @@ Set `VERSION`, add the `CHANGELOG.md` entry, `tests/run.sh`, `./build.sh --insta
 |---|---|---|
 | Menu bar app, Dock switch off by default | Ordinary window with a Dock icon, no menu bar item | The owner's choice for Space |
 | Five text sizes | Three | The build brief |
-| Settings as tabs with a banner | A card over the one screen (⌘,) | One screen; the ring is the banner |
-| Keys rebindable | Listed (⌘/), fixed | Not built in 0.1.0 |
+| Settings as tabs with a banner | A card over the one screen (⌘,) | Three rows of settings |
+| Keys rebindable | Listed (⌘/), fixed | Not built |
 | Widget | None | Not asked for |

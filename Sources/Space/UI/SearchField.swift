@@ -20,7 +20,7 @@ struct SearchField: NSViewRepresentable {
                 switch selector {
                 case #selector(NSResponder.moveDown(_:)): store.move(1)
                 case #selector(NSResponder.moveUp(_:)): store.move(-1)
-                case #selector(NSResponder.insertNewline(_:)): store.activate()
+                case #selector(NSResponder.insertNewline(_:)): store.right(); control.window?.makeFirstResponder(nil)
                 // Tab hands the keyboard to the list, with the words still in the box.
                 case #selector(NSResponder.insertTab(_:)): control.window?.makeFirstResponder(nil)
                 case #selector(NSResponder.cancelOperation(_:)):

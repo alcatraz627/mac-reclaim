@@ -1,28 +1,31 @@
 <p align="center"><img src="assets/cover.svg" alt="Space" width="100%"></p>
 
-Space is a Mac window over `zreclaim home`: what fills the disk, what is lost if each thing goes, and a
-button that gives the room back through `zreclaim clear`. It never deletes anything itself.
+Say how much room you need, and Space ticks the safest things that make it. It shows what fills the Mac, what
+each thing is, whether it can go and what comes back, and it clears through `zreclaim`, never by itself.
 
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-lightgrey) ![version 0.1.0](https://img.shields.io/badge/version-0.1.0-blue) ![licence](https://img.shields.io/badge/licence-MIT-green)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-lightgrey) ![version 0.2.0](https://img.shields.io/badge/version-0.2.0-blue) ![licence](https://img.shields.io/badge/licence-MIT-green)
 
-<p align="center"><img src="assets/screenshots/disk-dark.png" alt="The disk as a ring of groups, with each kind below it" width="80%"></p>
+<p align="center"><img src="assets/screenshots/disk-dark.png" alt="50 GB asked for: what is ticked on the left, the disk as blocks on the right" width="80%"></p>
 
 ## What it does
 
 | | |
 |---|---|
-| The ring | The whole disk. Each kind `zreclaim` knows is a slice, coloured by what losing it costs; grey is the rest of what is used; the empty part is free |
-| The list | zreclaim's groups, in its order, with its names, sizes and words. Open a kind to see its items |
-| Clearing | One question, with the exact `zreclaim clear` line, ready to copy. What zreclaim refuses is listed with its reason |
+| Make room | Press 50 GB or 100 GB. What is rebuilt by itself is ticked first, then old downloads. If that is not enough it says how much is short, and what to look at next |
+| The list | Safe to clear, Your call, Your folders, and what stays. Each row's size is what comes back, not what it takes |
+| The blocks | The whole disk, each thing as large as the room it takes. Press one for what it is, why it can or cannot go, and what is in it, as deep as the folders go |
+| Clearing | Tick anything, anywhere, then one Clear and one question. Folders, large models and emulators go to the Trash for 7 days |
+| The receipt | What went, how much more is free now, what stayed and why |
+| Cleared | Every past clear, with Put back and Empty now for what Space put in the Trash |
 | Scanning | The last result shows at once with its age. A new scan fills in as each kind is measured, and can be stopped |
-| Not looked at | Folders macOS will not open are counted at the foot, with a way to Full Disk Access |
+| Not looked at | Folders macOS keeps closed are named, with a way to Full Disk Access |
 
-<p align="center"><img src="assets/screenshots/confirm-light.png" alt="The question before a clear, with the commands it runs" width="80%"></p>
+<p align="center"><img src="assets/screenshots/confirm-light.png" alt="The one question before a clear: what is gone at once and what goes to the Trash" width="80%"></p>
 
 ## Quick start
 
 Needs the Command Line Tools and [`zreclaim`](https://github.com/alcatraz627/its-my-claude/tree/main/scripts/zreclaim)
-1.3.0 or newer at `~/.local/bin/zreclaim`.
+1.4.0 or newer at `~/.local/bin/zreclaim`.
 
 ```bash
 ./build.sh --install     # builds and copies Space.app to ~/Applications
@@ -37,8 +40,9 @@ Sizes count 1000 to the unit, and the free figure is the one Finder and the Stor
 
 ## Keys
 
-`⌘/` shows them all. The main ones: arrows or `j` `k` move, `→` `←` open and close, `Space` ticks an item,
-`⌘⌫` asks to clear, `⌘Return` confirms, `⌘F` searches, `⌘R` scans, `⌘O` shows in Finder, `⌘Y` Quick Look.
+`⌘/` shows them all. The main ones: arrows or `j` `k` move, `→` `←` go inside and come back, `Space` ticks,
+`⌘1` to `⌘3` make room, `⌘Return` clears what is ticked and confirms, `⌘L` shows what was cleared, `⌘F` searches,
+`⌘R` scans, `⌘O` shows in Finder, `⌘Y` Quick Look.
 
 ## Develop and test
 

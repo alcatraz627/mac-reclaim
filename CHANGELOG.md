@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0 (2026-12-26)
+
+The window is built around what you came to do, not around the command's groups.
+
+### Added
+- Make room: press 50 GB or 100 GB and the safest things are ticked until it is reached. What is short is said, with the next thing to look at.
+- One total and one Clear, for ticks made anywhere.
+- Every folder opens inside the app, as deep as it goes, and what is in it can be ticked.
+- Large models, emulators, folders and files go to the Trash for 7 days, with Put back and Empty now.
+- A receipt after each clear with the room that really came back, and every past clear under Cleared.
+- The program that holds something in use, by name, with Look again.
+
+### Changed
+- Sizes are what comes back. A thing that shares its room with a copy, or is partly in use, says both figures.
+- The ring at the top is now a strip and a map of blocks, which can be pressed. The icon keeps the ring.
+- A new clear is one question with what is gone at once and what goes to the Trash; the commands are one press away.
+
+### Removed
+- A Clear button on each group and kind.
+
 ## 0.1.0 (2026-12-25)
 
 ### Added
@@ -8,4 +28,6 @@
 - Clearing through `zreclaim clear`, one question first, with the exact command shown and copyable. Whatever zreclaim refuses is listed with its reason.
 - The last result shows at once with its age; a new scan fills in as each kind is measured and can be stopped.
 - What macOS would not show is named at the foot, with a way to Full Disk Access.
-- Keys for everything, dark and light, three text sizes.\n- Sizes and free room as Finder counts them.\n- Android emulators and browser test profiles go to the Trash, so they can be put back.
+- Keys for everything, dark and light, three text sizes.
+- Sizes and free room as Finder counts them.
+- Android emulators and browser test profiles go to the Trash, so they can be put back.

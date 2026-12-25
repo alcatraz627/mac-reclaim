@@ -10,17 +10,16 @@ enum KeyMap {
 
     static let listed: [Entry] = [
         .init(title: "Move", keys: "↑ ↓  j k"),
-        .init(title: "Open, close", keys: "→ ←"),
-        .init(title: "Open a kind, show an item", keys: "Return"),
-        .init(title: "Tick an item", keys: "Space"),
-        .init(title: "Clear the selected row", keys: "⌘⌫"),
-        .init(title: "Confirm a clear", keys: "⌘Return"),
+        .init(title: "Go inside, come back", keys: "→ ←"),
+        .init(title: "Tick", keys: "Space"),
+        .init(title: "Clear what is ticked", keys: "⌘Return"),
+        .init(title: "Confirm", keys: "⌘Return"),
+        .init(title: "Make room: safe, 50 GB, 100 GB", keys: "⌘1 – ⌘3"),
         .init(title: "Show in Finder", keys: "⌘O"),
         .init(title: "Quick Look", keys: "⌘Y"),
         .init(title: "Copy its command", keys: "⌘C"),
-        .init(title: "Search", keys: "⌘F  ⌘K  /"),
-        .init(title: "Back to the list from search", keys: "Tab"),
-        .init(title: "Jump to a group", keys: "⌘1 – ⌘5"),
+        .init(title: "Search", keys: "⌘F  /"),
+        .init(title: "Cleared, and back", keys: "⌘L"),
         .init(title: "Scan again", keys: "⌘R"),
         .init(title: "Text size", keys: "⌘+ ⌘− ⌘0"),
         .init(title: "Settings", keys: "⌘,"),
@@ -38,10 +37,10 @@ enum KeyMap {
         let letter = event.charactersIgnoringModifiers?.lowercased() ?? ""
 
         // While a card is up, only its own keys and the app's work.
-        if store.plan != nil {
-            if code == .esc { store.plan = nil; return true }
+        if let plan = store.asking {
+            if code == .esc { store.asking = nil; return true }
             if command && code == .ret { store.confirm(); return true }
-            if command && letter == "c" { store.copy(store.plan?.shown ?? ""); return true }
+            if command && letter == "c" { store.copy(plan.shown); return true }
             return !command
         }
         if store.overlay != nil {
@@ -51,19 +50,20 @@ enum KeyMap {
         }
 
         if command {
-            if code == .delete { if !typing { store.ask(store.planForSelection()); return true }; return false }
+            if code == .ret { store.ask(); return true }
             switch letter {
-            case "f", "k", "l": store.focusSearch()
-            case "r": store.scan()
-            case "o": if let url = store.url(store.selectedRow) { store.reveal(url) }
-            case "y": if let url = store.url(store.selectedRow) { store.preview(url) }
-            case "c": guard !typing, let text = store.commandForSelection() else { return false }; store.copy(text)
+            case "f", "k": store.focusSearch()
+            case "l": store.page = store.page == .now ? .past : .now
+            case "r": if !store.busy { store.scan() }
+            case "o": if let thing = store.current { store.show(thing) }
+            case "y": if let path = store.current?.path { store.preview(URL(fileURLWithPath: path)) }
+            case "c": guard !typing, let thing = store.current, let text = store.command(thing) else { return false }; store.copy(text)
             case ",": store.overlay = .settings
             case "/": store.overlay = .keys
             case "=", "+": look.step(1)
             case "-": look.step(-1)
             case "0": look.size = .medium
-            case "1", "2", "3", "4", "5": store.jump(toGroup: Int(letter)! - 1)
+            case "1", "2", "3": store.want(Theme.goals[Int(letter)! - 1].1)
             default: return false
             }
             return true
@@ -76,12 +76,13 @@ enum KeyMap {
         case .up: store.move(-1)
         case .down: store.move(1)
         case .left: store.left()
-        case .right: store.right()
-        case .ret: store.activate()
-        case .space: store.toggle()
+        case .right, .ret: store.right()
+        case .space: store.toggleCurrent()
         case .esc:
-            if store.outcome != nil { store.outcome = nil }
-            else if !store.query.isEmpty { store.query = "" }
+            if !store.query.isEmpty { store.query = "" }
+            else if store.receipt != nil { store.receipt = nil }
+            else if store.page == .past { store.page = .now }
+            else if store.left() {}
             else if store.scanStarted != nil { store.stopScan() }
             else { return false }
         default:

@@ -14,52 +14,35 @@ enum Theme {
         return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? colour(dark) : colour(light) })
     }
 
-    /// Colour says what losing it costs: cool is free, warm is dear.
-    static func colour(group: String) -> Color {
-        switch group {
-        case "dead": return adaptive(0x0F9D8A, 0x3CD3BD)
-        case "comes_back": return adaptive(0x2F73E0, 0x5C9DFF)
-        case "download_again": return adaptive(0xC47D0E, 0xF0AE45)
-        case "only_copy": return adaptive(0xD2453A, 0xFF7468)
-        case "not_known": return adaptive(0x7C6BB0, 0xA897D9)
-        default: return adaptive(0x8A8F98, 0x6B707A)
-        }
-    }
-    static let outside = adaptive(0xC4C8CF, 0x4A4F59)
-    static let track = adaptive(0xE6E8EC, 0x2A2E36)
-    static let warn = adaptive(0xB36B00, 0xF2B14C)
-    static let danger = adaptive(0xC62F25, 0xFF6B5E)
-    static let good = adaptive(0x0F8A5F, 0x45D19A)
+    static let window = adaptive(0xFFFFFF, 0x232427)
+    static let side = adaptive(0xF5F6F8, 0x1D1E21)
+    /// The chosen one of a few.
+    static let lit = adaptive(0xFFFFFF, 0x4A4C52)
+    static let warn = adaptive(0xA96200, 0xF0A33A)
+    static let danger = adaptive(0xC93328, 0xF2665C)
+    static let good = adaptive(0x16866A, 0x35B08A)
 
-    static func symbol(group: String) -> String {
-        switch group {
-        case "dead": return "xmark.bin"
-        case "comes_back": return "arrow.triangle.2.circlepath"
-        case "download_again": return "arrow.down.circle"
-        case "only_copy": return "exclamationmark.shield"
-        case "not_known": return "questionmark.folder"
-        default: return "folder"
+    /// One colour a section, in the strip, the list and the map: green goes freely, grey stays.
+    static func colour(_ section: Thing.Section) -> Color {
+        switch section {
+        case .safe: return good
+        case .call: return adaptive(0x6257CF, 0x8F86E6)
+        case .yours: return adaptive(0x2F6CAB, 0x5B8FC9)
+        case .stays: return adaptive(0xA2A6B0, 0x5A5D66)
+        }
+    }
+    /// The same, dark enough for white words on it.
+    static func block(_ section: Thing.Section) -> Color {
+        switch section {
+        case .safe: return adaptive(0x157A61, 0x278A6B)
+        case .call: return adaptive(0x5A50BE, 0x746CBC)
+        case .yours: return adaptive(0x2C649E, 0x4A75A5)
+        case .stays: return adaptive(0x73777F, 0x4A4C53)
         }
     }
 
-    static func symbol(kind: String) -> String {
-        switch kind {
-        case "trash": return "trash"
-        case "python-cache": return "chevron.left.forwardslash.chevron.right"
-        case "npm", "pnpm", "pip", "uv": return "shippingbox"
-        case "homebrew": return "mug"
-        case "go-build", "go-modules", "gradle", "node-gyp", "build-output": return "hammer"
-        case "project-packages": return "cube"
-        case "browser-profiles", "old-browsers": return "globe"
-        case "ollama", "huggingface": return "brain"
-        case "android-emulators", "android-images": return "iphone"
-        case "installers": return "opticaldiscdrive"
-        case "claude-transcripts": return "text.bubble"
-        case "steam": return "gamecontroller"
-        case "other": return "folder.badge.questionmark"
-        default: return "folder"
-        }
-    }
+    static let goals: [(String, Int64)] = [("Safe only", 0), ("50 GB", 50_000_000_000), ("100 GB", 100_000_000_000)]
+    static let fullDiskAccess = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
 
     static func font(_ points: CGFloat, _ weight: Font.Weight = .regular, mono: Bool = false) -> Font {
         .system(size: points.ft, weight: weight, design: mono ? .monospaced : .default)
@@ -100,7 +83,7 @@ struct QuietButton: ButtonStyle {
             configuration.label
                 .font(Theme.font(12, .medium))
                 .foregroundStyle(enabled ? (over ? lit ?? tint : tint) : Color.secondary.opacity(0.55))
-                .padding(.horizontal, 8.pt).padding(.vertical, 4.pt)
+                .padding(.horizontal, 8.pt).frame(minHeight: 24.pt)
                 .background(RoundedRectangle(cornerRadius: 6.pt, style: .continuous)
                     .fill(enabled ? (over ? lit ?? tint : tint).opacity(configuration.isPressed ? 0.28 : over ? 0.16 : rest) : .clear))
                 .contentShape(Rectangle())

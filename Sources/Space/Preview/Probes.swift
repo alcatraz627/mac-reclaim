@@ -53,13 +53,17 @@ enum Probes {
         print("command  \(store.runner.path) \(store.version)")
         guard let report = store.report else { print("state    \(store.phase)"); return 1 }
         print("disk     \(Words.bytes(report.freeBytes)) free of \(Words.bytes(report.diskBytes)), scanned \(Words.ago(report.scannedAt)) by \(report.by)")
-        for group in report.groups where !store.kinds(in: group.id).isEmpty {
-            let plan = Plan.group(group, kinds: report.kinds)
-            print("\n\(group.name)  \(Words.bytes(group.bytes))" + (plan.map { "  [Clear \(Words.bytes($0.bytes))]" } ?? ""))
-            for kind in store.kinds(in: group.id) {
-                let button = kind.clear == nil ? "Show" : kind.clear!.pick ? "Choose" : kind.bytesClearable > 0 ? "Clear" : "-"
-                print("  \(Words.bytes(kind.bytes).padding(toLength: 10, withPad: " ", startingAt: 0)) \(kind.name.padding(toLength: 30, withPad: " ", startingAt: 0)) \(kind.lost)  [\(button)]" + (kind.inUse == nil ? "" : "  in use"))
+        for section in Thing.Section.allCases where !store.rows(section).isEmpty {
+            print("\n\(section.title)")
+            for thing in store.rows(section) {
+                let can = thing.takes.isEmpty ? thing.held != nil ? "in use" : thing.folder ? "look inside" : "stays" : "gives \(Words.bytes(thing.takes.reduce(0) { $0 + $1.gives }))"
+                print("  \(Words.bytes(thing.disk).padding(toLength: 10, withPad: " ", startingAt: 0)) \(thing.name.padding(toLength: 34, withPad: " ", startingAt: 0)) [\(can)]")
             }
+        }
+        for goal in Theme.goals {
+            store.want(goal.1)
+            print("\n\(goal.0): \(Words.count(store.chosen.count, "thing")), \(Words.bytes(store.chosenBytes))")
+            store.untickAll()
         }
         if !report.unseen.isEmpty { print("\nNot looked at: \(Words.count(report.unseen.count, "place"))") }
         return 0

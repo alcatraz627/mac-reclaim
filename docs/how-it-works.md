@@ -16,7 +16,7 @@ reader: developer
 ```
 
 The command owns every fact and every deletion; `contract.md` beside it is the JSON. Space draws it, and
-has no rule of its own about what may go.
+has no rule of its own about what may go. The jobs the window is built around are in `AGENTS.md`.
 
 ## Runs
 
@@ -25,12 +25,14 @@ has no rule of its own about what may go.
 | Opening | `zreclaim home --json --kept`; with no kept result, a scan |
 | Scan | `zreclaim home --json --fresh`: a `start` line, a `kind` line each, then `result` |
 | Stop, or quitting mid-scan | SIGTERM; zreclaim stops everything the scan started |
-| Clear | `zreclaim clear KIND [ITEM...] -y --json`, one after another for a group, then `--kept` again |
+| Going into a folder | `zreclaim look --json -- PATH`, once until the next scan |
+| Clear | `zreclaim clear KIND [ITEM...] -y --json` a kind at a time, then `zreclaim trash --json -- PATH...`; what is gone at once goes first. `--kept` again after each |
+| Cleared | `zreclaim history --json` and `zreclaim trashed --json` |
+| Put back, Empty now | `zreclaim put-back ID... --json`, `zreclaim empty ID... -y --json` |
 | Settings | `zreclaim -V` |
 
 Each run goes through `zsh -lc 'exec "$0" "$@"'`, so folders set in `~/.zprofile` (compiled Python, model
-caches) are the ones a terminal sees. `ZRECLAIM_BY=Space` is kept in the result, and a result scanned from a
-terminal says so under the free figure.
+caches) are the ones a terminal sees. `ZRECLAIM_BY=Space` is kept in the result.
 
 ## Files
 
@@ -38,10 +40,15 @@ terminal says so under the free figure.
 |---|---|
 | `Command/Contract.swift` | Decodes each line; a missing field or another schema is refused whole |
 | `Command/Zreclaim.swift` | Finds and runs the command, a line at a time |
-| `Model/Store.swift` | State, scan, clear, cursor, search |
-| `Model/Plan.swift` | What a button runs, and what a clear did |
-| `Model/Rows.swift` | The list as one run of rows |
-| `UI/` | Ring, header, list, cards, theme |
+| `Model/Thing.swift` | The result as things in four sections, and what "I need 50 GB" ticks |
+| `Model/Store.swift` | State, ticks, where the right side is, scan, clear, search |
+| `Model/Plan.swift` | What one press of Clear runs, and the receipt of what it did |
+| `Model/Words.swift` | Sizes, ages and names as they are written |
+| `UI/MainView.swift` | The bar, the free figure with its strip, the foot |
+| `UI/ThingList.swift` | The left: things by section |
+| `UI/Pane.swift` | The right: one thing and what is in it, a clear under way, the receipt, Cleared |
+| `UI/TreeMap.swift` | Things as blocks |
+| `UI/Cards.swift` | The one question, Settings, Keys |
 | `Shell/` | Window, menu, keys, appearance |
 | `Preview/` | Made-up data, pictures, rehearsal, cost probe |
 | `SelfTest.swift` | The checks |
