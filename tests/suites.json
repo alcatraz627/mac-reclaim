@@ -4,7 +4,7 @@
    "name": "self-test",
    "run": "./build.sh --test",
    "set": "core",
-   "count": "(\\d+) passed, 0 failed",
+   "count": "(\\d+) passed",
    "alone": true,
    "proves": "what is ticked is what goes, what is promised is what the command says, and the receipt is what it measured; every clear in a home folder made here"
   },
@@ -22,84 +22,96 @@
    "file": "Sources/Space/Shell/KeyMap.swift",
    "find": "if event.isARepeat, command",
    "replace": "if false, command",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "and a key held down does not answer its own question"
   },
   {
    "name": "ticks are named to the command",
    "file": "Sources/Space/Model/Plan.swift",
    "find": "if whole { items = [] }",
    "replace": "if whole || kind?.clear?.pick == false { items = [] }",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "every folder of a kind is still asked for by name"
   },
   {
    "name": "a tick stays on the thing it was put on",
    "file": "Sources/Space/Model/Store.swift",
    "find": "else if let now = current(was.act), now.ready",
    "replace": "else if let now = index[id], now.ready",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "a new model does not take over the tick"
   },
   {
    "name": "ticks inside a folder are looked at again",
    "file": "Sources/Space/Model/Store.swift",
    "find": "let now = found.first { $0.id == id }",
    "replace": "let now: Thing? = was",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "what is ticked in a folder is looked at again"
   },
   {
    "name": "an open question follows the figures",
    "file": "Sources/Space/Model/Store.swift",
    "find": "if asking != nil { asking = Plan(chosen, kinds: kinds) }",
    "replace": "",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "an open question loses what is in use by now"
   },
   {
    "name": "a later step is held back when its thing came into use",
    "file": "Sources/Space/Model/Store.swift",
    "find": "let held = step.things.filter { current($0.act)?.held != nil }",
    "replace": "let held: [Thing] = []",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "a step whose thing came into use"
   },
   {
    "name": "an installer in a folder goes to the Trash",
    "file": "Sources/Space/Model/Thing.swift",
    "find": "trash = kinds.first { $0.id == kind }?.clear?.to == \"trash\" }",
    "replace": "_ = kind }",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "an installer ticked in its folder goes to the Trash too"
   },
   {
    "name": "a stop reaches a command with several left",
    "file": "Sources/Space/Model/Store.swift",
    "find": "if stopsInside { clearJob?.stop() }",
    "replace": "",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "a stop reaches a command that has several models left"
   },
   {
    "name": "only its own things change a receipt",
    "file": "Sources/Space/Model/Store.swift",
    "find": "if !mine.isEmpty { receipt.gain += freed }",
    "replace": "receipt.gain += freed",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "emptying something else leaves this receipt"
   },
   {
    "name": "what went in part can be put back",
    "file": "Sources/Space/Model/Plan.swift",
    "find": "went += (report.moved ?? []).filter",
    "replace": "_ = (report.moved ?? []).filter",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "what moved in part can be put back"
   },
   {
    "name": "an unknown size is not promised",
    "file": "Sources/Space/Model/Thing.swift",
    "find": "gives: item.givesBack ?? 0,\n                  disk:",
    "replace": "gives: item.givesBack ?? item.bytes ?? 0,\n                  disk:",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "a size that is not known promises nothing"
   },
   {
    "name": "closing the window finishes a clear",
    "file": "Sources/Space/Model/Store.swift",
    "find": "whenCleared = then; return true",
    "replace": "whenCleared = then; stopClearing(); return true",
-   "suite": "self-test"
+   "suite": "self-test",
+   "notices": "closing the window lets a confirmed clear finish"
   }
  ]
 }

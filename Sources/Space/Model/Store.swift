@@ -96,6 +96,8 @@ final class Store: ObservableObject {
     init(runner: Runner) { self.runner = runner }
 
     var busy: Bool { scanStarted != nil || clearing != nil || !settling.isEmpty }
+    /// The last result is being read again, after a clear or a put-back.
+    var reading: Bool { loadJob != nil }
     var kinds: [Contract.Kind] { report?.kinds ?? [] }
     var free: Int64 { report?.freeBytes ?? 0 }
     var disk: Int64 { max(report?.diskBytes ?? 0, 1) }

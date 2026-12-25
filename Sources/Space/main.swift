@@ -10,7 +10,9 @@ With none, it opens the window.
   --dump                          what the window would show of the last scan, as text
   --self-test                     check the app against the installed zreclaim; exit 1 when one fails
   --pictures <dir> [names] [--live]  draw every state, dark and light, out of sight
-  --rehearse <dir> <steps> [--state name] [--live]  use the window by keys and clicks, out of sight
+  --rehearse <dir> <steps> [--state name] [--live] [--home dir]
+                                  use the window by keys and clicks, out of sight; --home clears for real, in a home
+                                  that tests/made-home.py made
   --probe-cost <seconds> [scan]   what the open window costs
   --render-icon <dir>             write the app icon as an .iconset
   --help                          this list
@@ -22,7 +24,7 @@ func value(_ flag: String, _ offset: Int = 1) -> String? {
     return args[i + offset]
 }
 
-let known = ["--dump", "--self-test", "--pictures", "--rehearse", "--probe-cost", "--render-icon", "--help", "-h", "--live", "--state", "--still", "--slow"]
+let known = ["--dump", "--self-test", "--pictures", "--rehearse", "--probe-cost", "--render-icon", "--help", "-h", "--live", "--state", "--home", "--still", "--slow"]
 if args.contains("--help") || args.contains("-h") { print(usage); exit(0) }
 // A mistyped flag never opens a window. One dash and a value is a setting macOS lets any app take.
 if let odd = args.first(where: { $0.hasPrefix("--") && !known.contains($0) }) {
@@ -43,7 +45,7 @@ if args.contains("--pictures") {
 }
 if args.contains("--rehearse") {
     guard let dir = value("--rehearse"), let steps = value("--rehearse", 2) else { print(usage); exit(64) }
-    exit(MainActor.assumeIsolated { Rehearsal.run(into: dir, steps: steps, live: args.contains("--live"), state: value("--state")) })
+    exit(MainActor.assumeIsolated { Rehearsal.run(into: dir, steps: steps, live: args.contains("--live"), state: value("--state"), home: value("--home")) })
 }
 if args.contains("--probe-cost") {
     let seconds = value("--probe-cost").flatMap(Double.init) ?? 30

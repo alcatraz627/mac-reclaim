@@ -18,7 +18,7 @@ extension Store {
 /// the real disk and clears nothing.
 @MainActor
 enum Rehearsal {
-    static func run(into dir: String, steps: String, live: Bool, state: String?) -> Int32 {
+    static func run(into dir: String, steps: String, live: Bool, state: String?, home: String? = nil) -> Int32 {
         NSApplication.shared.setActivationPolicy(.prohibited)
         let defaults = UserDefaults(suiteName: "dev.space.rehearsal")!
         defaults.removePersistentDomain(forName: "dev.space.rehearsal")
@@ -34,7 +34,16 @@ enum Rehearsal {
                               "ollama": [Fixtures.cleared("ollama", done: ["gemma4:26b", "nomic-embed-text:latest"], freed: 17.3)]]
             scenario.after = [Fixtures.result(Fixtures.kinds().filter { !["npm", "go-build", "homebrew", "python-cache", "build-output"].contains($0["id"] as! String) }, free: 369.4, age: 0)]
         }
-        let store = Store(runner: live ? Zreclaim(path: Zreclaim.find() ?? "") : Fixtures.Fake(scenario))
+        // The real command on a made home, with only the stand-in tools beside it on PATH.
+        var made: Zreclaim?
+        if let home, let command = Zreclaim.find() {
+            guard FileManager.default.fileExists(atPath: home + "/bin/ztrash") else { print("rehearse: \(home) was not made by tests/made-home.py"); return 64 }
+            made = Zreclaim(path: command, login: false, environment: [
+                "HOME": NSHomeDirectory(), "TMPDIR": NSTemporaryDirectory(), "LANG": "en_US.UTF-8", "PATH": "\(home)/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+                "ZRECLAIM_HOME": home + "/home", "ZRECLAIM_STATE": home + "/state", "ZRECLAIM_BIG": "20000000"])
+        }
+        let runner: Runner = made ?? (live ? Zreclaim(path: Zreclaim.find() ?? "") as Runner : Fixtures.Fake(scenario))
+        let store = Store(runner: runner)
         store.readOnly = live
         store.reveal = { print("  -> Finder: \($0.path)") }
         store.preview = { print("  -> Quick Look: \($0.path)") }
@@ -60,6 +69,12 @@ enum Rehearsal {
         }
         store.open()
         play.wait(live ? 6 : 1)
-        return play.run(steps)
+        func settle() { let end = Date().addingTimeInterval(90); repeat { play.wait(0.2) } while Date() < end && (store.busy || store.reading || !store.checking.isEmpty || store.phase == .loading) }
+        if made != nil { settle() }
+        // `settle` waits for a scan, a clear or a put-back to end; every other step is the kit's.
+        for step in steps.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            if step == "settle" { settle(); print("settled  \(play.state())") } else if play.run(step) != 0 { return 1 }
+        }
+        return 0
     }
 }
