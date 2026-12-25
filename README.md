@@ -21,8 +21,8 @@ button that gives the room back through `zreclaim clear`. It never deletes anyth
 
 ## Quick start
 
-Needs `zreclaim` 1.3.0 or newer on the PATH (`zcmd install` puts it at `~/.local/bin/zreclaim`) and the
-Command Line Tools.
+Needs the Command Line Tools and [`zreclaim`](https://github.com/alcatraz627/its-my-claude/tree/main/scripts/zreclaim)
+1.3.0 or newer at `~/.local/bin/zreclaim`.
 
 ```bash
 ./build.sh --install     # builds and copies Space.app to ~/Applications
