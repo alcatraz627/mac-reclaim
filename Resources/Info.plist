@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>dev.space.mac</string>
+    <key>CFBundleName</key>
+    <string>Space</string>
+    <key>CFBundleDisplayName</key>
+    <string>Space</string>
+    <key>CFBundleExecutable</key>
+    <string>Space</string>
+    <key>CFBundleVersion</key>
+    <string>0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>Space adds up folder sizes. It never reads what is in a file.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>Space adds up folder sizes. It never reads what is in a file.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Space adds up folder sizes and finds installers. It never reads what is in a file.</string>
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>Space checks whether a source folder on a drive still exists.</string>
+    <key>NSNetworkVolumesUsageDescription</key>
+    <string>Space checks whether a source folder on a network drive still exists.</string>
+</dict>
+</plist>
