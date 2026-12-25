@@ -7,7 +7,7 @@ enum Probes {
     /// alone; `scan` runs a fresh scan and counts the app's own processor time through it.
     static func cost(seconds: Double, scan: Bool) -> Int32 {
         NSApplication.shared.setActivationPolicy(.prohibited)
-        let defaults = UserDefaults(suiteName: "dev.space.probe")!
+        let defaults = UserDefaults(suiteName: "dev.mac-reclaim.probe")!
         let look = LookStore(defaults)
         let store = Store(runner: Zreclaim(path: Zreclaim.find() ?? ""))
         store.readOnly = true

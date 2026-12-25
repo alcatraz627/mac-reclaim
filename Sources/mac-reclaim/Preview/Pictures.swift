@@ -84,8 +84,8 @@ enum Pictures {
     /// `only` picks states by a part of their name. `live` draws the real disk, looking only.
     static func take(into dir: String, only: String? = nil, live: Bool = false) -> Int32 {
         NSApplication.shared.setActivationPolicy(.prohibited)
-        let defaults = UserDefaults(suiteName: "dev.space.pictures")!
-        defaults.removePersistentDomain(forName: "dev.space.pictures")
+        let defaults = UserDefaults(suiteName: "dev.mac-reclaim.pictures")!
+        defaults.removePersistentDomain(forName: "dev.mac-reclaim.pictures")
         let look = LookStore(defaults)
         var list = states
         if live { list = [State(name: "live"), State(name: "live-50", after: { $0.want(50_000_000_000) }), State(name: "live-models", after: { $0.go("k:ollama") })] }

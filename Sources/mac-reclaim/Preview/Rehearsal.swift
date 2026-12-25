@@ -20,8 +20,8 @@ extension Store {
 enum Rehearsal {
     static func run(into dir: String, steps: String, live: Bool, state: String?, home: String? = nil) -> Int32 {
         NSApplication.shared.setActivationPolicy(.prohibited)
-        let defaults = UserDefaults(suiteName: "dev.space.rehearsal")!
-        defaults.removePersistentDomain(forName: "dev.space.rehearsal")
+        let defaults = UserDefaults(suiteName: "dev.mac-reclaim.rehearsal")!
+        defaults.removePersistentDomain(forName: "dev.mac-reclaim.rehearsal")
         let look = LookStore(defaults)
         let picked = state.flatMap { name in Pictures.states.first { $0.name.contains(name) } }
         var scenario = picked?.scenario ?? Fixtures.Scenario()

@@ -19,7 +19,7 @@
  "breaks": [
   {
    "name": "a held key cannot confirm",
-   "file": "Sources/Space/Shell/KeyMap.swift",
+   "file": "Sources/mac-reclaim/Shell/KeyMap.swift",
    "find": "if event.isARepeat, command",
    "replace": "if false, command",
    "suite": "self-test",
@@ -27,7 +27,7 @@
   },
   {
    "name": "ticks are named to the command",
-   "file": "Sources/Space/Model/Plan.swift",
+   "file": "Sources/mac-reclaim/Model/Plan.swift",
    "find": "if whole { items = [] }",
    "replace": "if whole || kind?.clear?.pick == false { items = [] }",
    "suite": "self-test",
@@ -35,7 +35,7 @@
   },
   {
    "name": "a tick stays on the thing it was put on",
-   "file": "Sources/Space/Model/Store.swift",
+   "file": "Sources/mac-reclaim/Model/Store.swift",
    "find": "else if let now = current(was.act), now.ready",
    "replace": "else if let now = index[id], now.ready",
    "suite": "self-test",
@@ -43,7 +43,7 @@
   },
   {
    "name": "ticks inside a folder are looked at again",
-   "file": "Sources/Space/Model/Store.swift",
+   "file": "Sources/mac-reclaim/Model/Store.swift",
    "find": "let now = found.first { $0.id == id }",
    "replace": "let now: Thing? = was",
    "suite": "self-test",
@@ -51,7 +51,7 @@
   },
   {
    "name": "an open question follows the figures",
-   "file": "Sources/Space/Model/Store.swift",
+   "file": "Sources/mac-reclaim/Model/Store.swift",
    "find": "if asking != nil { asking = Plan(chosen, kinds: kinds) }",
    "replace": "",
    "suite": "self-test",
@@ -59,7 +59,7 @@
   },
   {
    "name": "a later step is held back when its thing came into use",
-   "file": "Sources/Space/Model/Store.swift",
+   "file": "Sources/mac-reclaim/Model/Store.swift",
    "find": "let held = step.things.filter { current($0.act)?.held != nil }",
    "replace": "let held: [Thing] = []",
    "suite": "self-test",
@@ -67,7 +67,7 @@
   },
   {
    "name": "an installer in a folder goes to the Trash",
-   "file": "Sources/Space/Model/Thing.swift",
+   "file": "Sources/mac-reclaim/Model/Thing.swift",
    "find": "trash = kinds.first { $0.id == kind }?.clear?.to == \"trash\" }",
    "replace": "_ = kind }",
    "suite": "self-test",
@@ -75,7 +75,7 @@
   },
   {
    "name": "a stop reaches a command with several left",
-   "file": "Sources/Space/Model/Store.swift",
+   "file": "Sources/mac-reclaim/Model/Store.swift",
    "find": "if stopsInside { clearJob?.stop() }",
    "replace": "",
    "suite": "self-test",
@@ -83,7 +83,7 @@
   },
   {
    "name": "only its own things change a receipt",
-   "file": "Sources/Space/Model/Store.swift",
+   "file": "Sources/mac-reclaim/Model/Store.swift",
    "find": "if !mine.isEmpty { receipt.gain += freed }",
    "replace": "receipt.gain += freed",
    "suite": "self-test",
@@ -91,7 +91,7 @@
   },
   {
    "name": "what went in part can be put back",
-   "file": "Sources/Space/Model/Plan.swift",
+   "file": "Sources/mac-reclaim/Model/Plan.swift",
    "find": "went += (report.moved ?? []).filter",
    "replace": "_ = (report.moved ?? []).filter",
    "suite": "self-test",
@@ -99,7 +99,7 @@
   },
   {
    "name": "an unknown size is not promised",
-   "file": "Sources/Space/Model/Thing.swift",
+   "file": "Sources/mac-reclaim/Model/Thing.swift",
    "find": "gives: item.givesBack ?? 0,\n                  disk:",
    "replace": "gives: item.givesBack ?? item.bytes ?? 0,\n                  disk:",
    "suite": "self-test",
@@ -107,7 +107,7 @@
   },
   {
    "name": "closing the window finishes a clear",
-   "file": "Sources/Space/Model/Store.swift",
+   "file": "Sources/mac-reclaim/Model/Store.swift",
    "find": "whenCleared = then; return true",
    "replace": "whenCleared = then; stopClearing(); return true",
    "suite": "self-test",

@@ -252,7 +252,7 @@ enum Contract {
 
         var words: String {
             switch self {
-            case .schema(let n): return n > Contract.schema ? "Needs a newer Space" : "Needs a newer zreclaim"
+            case .schema(let n): return n > Contract.schema ? "Needs a newer mac-reclaim" : "Needs a newer zreclaim"
             case .missing(let field): return "zreclaim sent no \u{201C}\(field)\u{201D}"
             case .unreadable: return "Could not read zreclaim"
             }

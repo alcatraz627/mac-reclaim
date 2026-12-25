@@ -1,10 +1,10 @@
 import AppKit
 import ClaudeMacKit
 
-// With no flags, Space opens its window. The flags below check and picture it without a screen.
+// With no flags, mac-reclaim opens its window. The flags below check and picture it without a screen.
 
 let usage = """
-usage: Space [flags]
+usage: mac-reclaim [flags]
 With none, it opens the window.
 
   --dump                          what the window would show of the last scan, as text
@@ -28,7 +28,7 @@ let known = ["--dump", "--self-test", "--pictures", "--rehearse", "--probe-cost"
 if args.contains("--help") || args.contains("-h") { print(usage); exit(0) }
 // A mistyped flag never opens a window. One dash and a value is a setting macOS lets any app take.
 if let odd = args.first(where: { $0.hasPrefix("--") && !known.contains($0) }) {
-    FileHandle.standardError.write(Data("Space: unknown: \(odd)\n\n\(usage)\n".utf8))
+    FileHandle.standardError.write(Data("mac-reclaim: unknown: \(odd)\n\n\(usage)\n".utf8))
     exit(64)
 }
 
@@ -52,8 +52,8 @@ if args.contains("--probe-cost") {
     exit(MainActor.assumeIsolated { Probes.cost(seconds: seconds, scan: value("--probe-cost", 2) == "scan") })
 }
 
-if !SingleInstance.claim(in: URL.applicationSupportDirectory.appendingPathComponent("Space")) {
-    print("Space is already open; showing its window.")
+if !SingleInstance.claim(in: URL.applicationSupportDirectory.appendingPathComponent("mac-reclaim")) {
+    print("mac-reclaim is already open; showing its window.")
     exit(0)
 }
 

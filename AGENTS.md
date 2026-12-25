@@ -1,4 +1,4 @@
-# Space agent guide
+# mac-reclaim agent guide
 
 Reader: an agent about to change this repo.
 
@@ -35,7 +35,7 @@ Each one starts and ends inside the window. A change that breaks a row here is a
 | Thing | Owner |
 |---|---|
 | Kinds, names, groups, order, sizes, what comes back, `lost` words, in-use and by whom, what may be cleared together, what may go to the Trash, every deletion and put-back, the history, the lock, the kept result | `zreclaim` (`~/.claude/scripts/zreclaim/`, `contract.md` is its JSON) |
-| The four sections, the blocks, search, keys, what a goal ticks, when to ask | Space |
+| The four sections, the blocks, search, keys, what a goal ticks, when to ask | mac-reclaim |
 
 A gap is fixed in `zreclaim`, with a test there. Never delete a file from Swift, never add a rule about
 what may go, and never parse the printed text.
@@ -46,22 +46,22 @@ what may go, and never parse the printed text.
 
 | Part | Code |
 |---|---|
-| The door to the command | `Sources/Space/Command/` |
-| State and plans | `Sources/Space/Model/` |
-| Views | `Sources/Space/UI/` |
-| Window, keys, appearance | `Sources/Space/Shell/` |
-| Pictures, rehearsal, probe, made-up data | `Sources/Space/Preview/` |
+| The door to the command | `Sources/mac-reclaim/Command/` |
+| State and plans | `Sources/mac-reclaim/Model/` |
+| Views | `Sources/mac-reclaim/UI/` |
+| Window, keys, appearance | `Sources/mac-reclaim/Shell/` |
+| Pictures, rehearsal, probe, made-up data | `Sources/mac-reclaim/Preview/` |
 | Shared kit | `Vendor/` (copy of `../claude-mac-kit`; edit the kit, run its `scripts/kit-sync.sh`) |
 
 ## Build, run, test
 
 ```bash
-./build.sh                 # release build, ./Space.app
+./build.sh                 # release build, ./mac-reclaim.app
 ./build.sh --install       # and copy to ~/Applications
 tests/run.sh               # zreclaim's tests, then --self-test (must end ALL PASS)
-.build/debug/Space --pictures .claude/output/pictures
-.build/debug/Space --rehearse .claude/output/rehearsal "key down; key right; shot open"
-~/Applications/Space.app/Contents/MacOS/Space --probe-cost 60
+.build/debug/mac-reclaim --pictures .claude/output/pictures
+.build/debug/mac-reclaim --rehearse .claude/output/rehearsal "key down; key right; shot open"
+~/Applications/mac-reclaim.app/Contents/MacOS/mac-reclaim --probe-cost 60
 ```
 
 Never open a window on the owner's screen from a test or a check. The picture, rehearsal and probe modes
@@ -94,7 +94,7 @@ Set `VERSION`, add the `CHANGELOG.md` entry, `tests/run.sh`, `./build.sh --insta
 - Safe to clear holds only kinds with `clear.bulk`.
 - A tick stands only on something still there and still free: a new result drops the others.
 - Sizes count 1000, and the free figure is Finder's (`zreclaim` works it out), so macOS, the terminal and
-  Space show one number.
+  mac-reclaim show one number.
 - Names of folders and tools only; never a file's contents.
 - Closing the window quits; a clear finishes first, a scan is stopped with everything it started.
 - No menu bar icon, login item, LaunchAgent or background work.
@@ -106,7 +106,7 @@ Set `VERSION`, add the `CHANGELOG.md` entry, `tests/run.sh`, `./build.sh --insta
 
 | Standard | Here | Why |
 |---|---|---|
-| Menu bar app, Dock switch off by default | Ordinary window with a Dock icon, no menu bar item | The owner's choice for Space |
+| Menu bar app, Dock switch off by default | Ordinary window with a Dock icon, no menu bar item | The owner's choice for mac-reclaim |
 | Five text sizes | Three | The build brief |
 | Settings as tabs with a banner | A card over the one screen (⌘,) | Three rows of settings |
 | Keys rebindable | Listed (⌘/), fixed | Not built |

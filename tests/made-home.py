@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Makes a small home folder to try Space on, with the real zreclaim and nothing of yours in it.
+"""Makes a small home folder to try mac-reclaim on, with the real zreclaim and nothing of yours in it.
 
-  python3 tests/made-home.py DIR     then     Space --rehearse OUT "steps" --home DIR
+  python3 tests/made-home.py DIR     then     mac-reclaim --rehearse OUT "steps" --home DIR
 
 DIR gets `home`, `state` and `bin`. The tools in `bin` stand in for npm, Ollama and the Trash command, so
 a clear there reaches no real cache or model. About 700 MB. Throw DIR away when done.

@@ -160,7 +160,7 @@ enum Fixtures {
     static let groups: [(String, String)] = [("dead", "Dead"), ("comes_back", "Comes back"), ("download_again", "Download again"),
                                              ("only_copy", "Only copy"), ("not_known", "Not known")]
 
-    static func result(_ kinds: [[String: Any]] = Fixtures.kinds(), unseen: Int = 0, free: Double = 322.7, age: Double = 7200, by: String = "Space") -> String {
+    static func result(_ kinds: [[String: Any]] = Fixtures.kinds(), unseen: Int = 0, free: Double = 322.7, age: Double = 7200, by: String = "mac-reclaim") -> String {
         let named: [[String: Any]] = groups.map { g in
             ["id": g.0, "name": g.1, "bytes": kinds.filter { $0["group"] as? String == g.0 }.reduce(0) { $0 + ($1["bytes"] as? Int ?? 0) }]
         }
@@ -208,7 +208,7 @@ enum Fixtures {
     }
 
     static func start(free: Double = 322.7) -> String {
-        json(["schema": 1, "type": "start", "home": home, "by": "Space", "scanned_at": Date().timeIntervalSince1970,
+        json(["schema": 1, "type": "start", "home": home, "by": "mac-reclaim", "scanned_at": Date().timeIntervalSince1970,
               "free_bytes": Int(free * gb), "disk_bytes": disk, "groups": groups.map { ["id": $0.0, "name": $0.1] }])
     }
 

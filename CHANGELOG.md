@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The app is called mac-reclaim, everywhere. It was Space.
+
 ## 0.2.0 (2026-12-26)
 
 The window is built around what you came to do, not around the command's groups.

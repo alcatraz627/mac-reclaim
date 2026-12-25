@@ -118,7 +118,7 @@ struct SettingsCard: View {
                     .help(store.runner.path)
             }
             CommandBox(text: "zreclaim home", copy: store.copy)
-            row("Space") {
+            row("mac-reclaim") {
                 Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")")
                     .font(Theme.font(11.5)).foregroundStyle(.secondary)
             }

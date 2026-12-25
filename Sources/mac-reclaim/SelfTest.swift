@@ -86,7 +86,7 @@ enum SelfTest {
             do { _ = try Contract.parse(text); return nil } catch { return error as? Contract.Fault }
         }
         check("an unknown schema is refused", fault(#"{"schema":2,"type":"result"}"#) == .schema(2))
-        check("and says which side is old", Contract.Fault.schema(2).words == "Needs a newer Space" && Contract.Fault.schema(0).words == "Needs a newer zreclaim")
+        check("and says which side is old", Contract.Fault.schema(2).words == "Needs a newer mac-reclaim" && Contract.Fault.schema(0).words == "Needs a newer zreclaim")
         var kind = Fixtures.kinds()[0]
         kind["lost"] = nil
         check("a missing field is refused, by name", fault(Fixtures.kindLine(kind)) == .missing("lost"), "\(String(describing: fault(Fixtures.kindLine(kind))))")
@@ -198,7 +198,7 @@ enum SelfTest {
         check("a scan that ends without its result is a failure", { if case .failed = cut.phase { return true }; return false }(), "\(cut.phase)")
 
         check("a missing command says so", posed(.init(missing: true)).phase == .missing)
-        check("another schema shows no figures", posed(.init(kept: [#"{"schema":2,"type":"result"}"#])).phase == .incompatible("Needs a newer Space"))
+        check("another schema shows no figures", posed(.init(kept: [#"{"schema":2,"type":"result"}"#])).phase == .incompatible("Needs a newer mac-reclaim"))
     }
 
     /// S3 and S6: the receipt, stopping, and changing one's mind.
@@ -392,7 +392,7 @@ enum SelfTest {
 
     private static func keys() {
         let store = posed()
-        let look = LookStore(UserDefaults(suiteName: "dev.space.selftest")!)
+        let look = LookStore(UserDefaults(suiteName: "dev.mac-reclaim.selftest")!)
         func press(_ code: UInt16, _ letter: String = "", command: Bool = false, held: Bool = false) {
             let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command ? .command : [], timestamp: 0, windowNumber: 0,
                                      context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: held, keyCode: code)!
@@ -543,7 +543,7 @@ enum SelfTest {
         wait(90) { store.phase == .ready }
         check("a first open scans, through the installed command", store.phase == .ready, "\(store.phase)")
         check("its first line names the disk and the groups", runner.lines.first.map { if case .start = try? Contract.parse($0) { return true }; return false } == true, runner.lines.first ?? "")
-        check("Space is named as the one who scanned", store.report?.by == "Space", store.report?.by ?? "")
+        check("mac-reclaim is named as the one who scanned", store.report?.by == "mac-reclaim", store.report?.by ?? "")
         let ids = Set(store.report?.kinds.map(\.id) ?? [])
         check("the made home's kinds arrive", ids.isSuperset(of: ["python-cache", "ollama", "trash", "other", "build-output", "project-packages"]), "\(ids)")
         sameAsTerminal(runner, "made home")

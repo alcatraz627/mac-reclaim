@@ -289,7 +289,7 @@ private struct ReceiptView: View {
                     Box {
                         VStack(alignment: .leading, spacing: 1.pt) {
                             Text("\(waiting.count) in the Trash for 7 days").font(Theme.font(13, .semibold))
-                            Text("Only what Space put there").font(Theme.font(12)).foregroundStyle(.secondary)
+                            Text("Only what mac-reclaim put there").font(Theme.font(12)).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 6.pt)
                         TrashButtons(store: store, ids: waiting.compactMap(\.trash))
@@ -419,7 +419,7 @@ struct PastList: View {
     }
 }
 
-/// What Space moved to the Trash and can still put back.
+/// What mac-reclaim moved to the Trash and can still put back.
 struct WaitingPane: View {
     @ObservedObject var store: Store
     var body: some View {

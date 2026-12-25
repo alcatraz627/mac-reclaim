@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, @pre
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        AppMenu.install(appName: "Space", settings: (self, #selector(openSettings)), menus: [("Disk", menu())])
+        AppMenu.install(appName: "mac-reclaim", settings: (self, #selector(openSettings)), menus: [("Disk", menu())])
         look.look.apply()
         store.reveal = { [weak self] url in self?.reveal(url) }
         store.find = { NSWorkspace.shared.showSearchResults(forQueryString: $0) }
@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, @pre
         let window: NSWindow = stage
             ? KitRehearsal.Stage(contentRect: NSRect(origin: NSPoint(x: 60, y: 60), size: size), styleMask: style, backing: .buffered, defer: false)
             : NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: style, backing: .buffered, defer: false)
-        window.title = "Space"
+        window.title = "mac-reclaim"
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
@@ -109,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, @pre
 
     // MARK: Leaving
 
-    /// Closing the window quits: nothing of Space runs when it is shut.
+    /// Closing the window quits: nothing of mac-reclaim runs when it is shut.
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 
     /// A clear runs to its end before the app leaves; a scan is stopped, with everything it started.

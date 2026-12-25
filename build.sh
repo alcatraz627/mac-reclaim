@@ -1,7 +1,7 @@
 #!/bin/bash
-# Build Space.app from the SwiftPM package. build.sh stamps VERSION into the bundle.
+# Build mac-reclaim.app from the SwiftPM package. build.sh stamps VERSION into the bundle.
 #
-#   ./build.sh              release build -> ./Space.app
+#   ./build.sh              release build -> ./mac-reclaim.app
 #   ./build.sh --install    also copy it to ~/Applications
 #   ./build.sh --test       build and run the self-test
 set -euo pipefail
@@ -18,21 +18,21 @@ fi
 
 if [[ "${1:-}" == "--test" ]]; then
     swift build -c debug -q
-    exec .build/debug/Space --self-test
+    exec .build/debug/mac-reclaim --self-test
 fi
 
-APP="Space.app"
+APP="mac-reclaim.app"
 VERSION="$(cat VERSION)"
 swift build -c release -q
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp -f .build/release/Space "$APP/Contents/MacOS/Space"
+cp -f .build/release/mac-reclaim "$APP/Contents/MacOS/mac-reclaim"
 cp -f Resources/Info.plist "$APP/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
 cp -f CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"
 rm -rf .build/AppIcon.iconset
-"$APP/Contents/MacOS/Space" --render-icon .build/AppIcon.iconset
+"$APP/Contents/MacOS/mac-reclaim" --render-icon .build/AppIcon.iconset
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" .build/AppIcon.iconset
 app_sign "$APP"
 echo "[build] OK -> $APP"

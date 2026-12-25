@@ -32,10 +32,10 @@ struct Zreclaim: Runner {
     /// Given in full instead of the app's own environment. Tests only.
     var environment: [String: String]?
 
-    /// The command at the usual places, or nil. `SPACE_ZRECLAIM` overrides.
+    /// The command at the usual places, or nil. `MAC_RECLAIM_ZRECLAIM` overrides.
     static func find(_ env: [String: String] = ProcessInfo.processInfo.environment) -> String? {
         let home = env["HOME"] ?? NSHomeDirectory()
-        let places = [env["SPACE_ZRECLAIM"], UserDefaults.standard.string(forKey: "zreclaimPath"),
+        let places = [env["MAC_RECLAIM_ZRECLAIM"], UserDefaults.standard.string(forKey: "zreclaimPath"),
                       "\(home)/.local/bin/zreclaim", "/opt/homebrew/bin/zreclaim", "/usr/local/bin/zreclaim",
                       "\(home)/.claude/scripts/zreclaim/zreclaim.sh"]
         return places.compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0) }
@@ -49,7 +49,7 @@ struct Zreclaim: Runner {
             env["PATH"] = [env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin", "/opt/homebrew/bin", "/usr/local/bin",
                            "\(env["HOME"] ?? NSHomeDirectory())/.local/bin"].joined(separator: ":")
         }
-        env["ZRECLAIM_BY"] = "Space"
+        env["ZRECLAIM_BY"] = "mac-reclaim"
         env.merge(extra) { _, new in new }
         process.environment = env
         if login {

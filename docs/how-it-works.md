@@ -2,7 +2,7 @@
 reader: developer
 ---
 
-# How Space works
+# How mac-reclaim works
 
 ```
  ┌──────────── ~/.claude/scripts/zreclaim ────────────┐
@@ -11,11 +11,11 @@ reader: developer
  └───────┬──────────────────────────────▲─────────────┘
     JSON │ one object a line            │ argv
  ┌───────▼──────────────────────────────┴─────────────┐
- │ Space: Contract -> Store -> views                  │
+ │ mac-reclaim: Contract -> Store -> views            │
  └────────────────────────────────────────────────────┘
 ```
 
-The command owns every fact and every deletion; `contract.md` beside it is the JSON. Space draws it, and
+The command owns every fact and every deletion; `contract.md` beside it is the JSON. mac-reclaim draws it, and
 has no rule of its own about what may go. The jobs the window is built around are in `AGENTS.md`.
 
 ## Runs
@@ -34,7 +34,7 @@ has no rule of its own about what may go. The jobs the window is built around ar
 | Settings | `zreclaim -V` |
 
 Each run goes through `zsh -lc 'exec "$0" "$@"'`, so folders set in `~/.zprofile` (compiled Python, model
-caches) are the ones a terminal sees. `ZRECLAIM_BY=Space` is kept in the result.
+caches) are the ones a terminal sees. `ZRECLAIM_BY=mac-reclaim` is kept in the result.
 
 ## Files
 
