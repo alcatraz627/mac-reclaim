@@ -57,6 +57,15 @@ struct ThingList: View {
         .lineLimit(1)
         .padding(.leading, 10.pt).padding(.trailing, 30.pt).padding(.top, 16.pt).padding(.bottom, 7.pt)
         .background(Paint.ground)
+        // Rows go under it, not through it.
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 0) {
+                Rectangle().fill(Paint.line).frame(height: 1)
+                LinearGradient(colors: [Paint.ground, Paint.ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 7.pt)
+            }
+            .offset(y: 7.pt).padding(.horizontal, -12.pt).allowsHitTesting(false)
+        }
+        .padding(.bottom, 4.pt)
     }
 
     /// Any file at all, whatever its size.

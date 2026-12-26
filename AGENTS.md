@@ -48,7 +48,7 @@ what may go, and never parse the printed text.
 |---|---|
 | The door to the command | `Sources/mac-reclaim/Command/` |
 | State and plans | `Sources/mac-reclaim/Model/` |
-| Views | `Sources/mac-reclaim/UI/` |
+| Views | `Sources/mac-reclaim/UI/`. Buttons, fields, cards and colours come from the kit's `KitLook.swift`: change them there |
 | Window, keys, appearance | `Sources/mac-reclaim/Shell/` |
 | Pictures, rehearsal, probe, made-up data | `Sources/mac-reclaim/Preview/` |
 | Shared kit | `Vendor/` (copy of `../claude-mac-kit`; edit the kit, run its `scripts/kit-sync.sh`) |
@@ -99,7 +99,7 @@ Set `VERSION`, add the `CHANGELOG.md` entry, `tests/run.sh`, `./build.sh --insta
 - Closing the window quits; a clear finishes first, a scan is stopped with everything it started.
 - No menu bar icon, login item, LaunchAgent or background work.
 - Sleeping cost: nothing runs on a timer except the elapsed count while a scan or clear is visible.
-- Flair to keep: the blocks and the strip drawn from the disk, striped where something is ticked to go (living data);
+- Flair to keep: the ring and the blocks drawn from the disk, striped where something is ticked to go (living data);
   both gliding as things are found, ticked and cleared (motion); the icon, a ring of the cost colours (identity).
 
 ## Differs from the Mac app standard
@@ -107,7 +107,5 @@ Set `VERSION`, add the `CHANGELOG.md` entry, `tests/run.sh`, `./build.sh --insta
 | Standard | Here | Why |
 |---|---|---|
 | Menu bar app, Dock switch off by default | Ordinary window with a Dock icon, no menu bar item | The owner's choice for mac-reclaim |
-| Five text sizes | Three | The build brief |
-| Settings as tabs with a banner | A card over the one screen (⌘,) | Three rows of settings |
 | Keys rebindable | Listed (⌘/), fixed | Not built |
 | Widget | None | Not asked for |

@@ -53,11 +53,7 @@ struct SettingsRoom: View {
     }
 
     private func sheet<C: View>(@ViewBuilder _ inside: () -> C) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20.pt) { inside() }
-                .padding(.horizontal, 20.pt).padding(.top, 14.pt).padding(.bottom, 24.pt)
-                .frame(maxWidth: 680.pt, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .topLeading)
-        }
+        KitSheet { inside() }
     }
 
     // MARK: General
@@ -70,8 +66,18 @@ struct SettingsRoom: View {
             .setting("idle")
             idleShare
         }
-        access
-        command
+        KitSettings("What was read") { access; command }
+        notLooked
+        KitSettings("In a terminal") {
+            ForEach([("What could go", "zreclaim home"), ("Inside a folder", "zreclaim look ~/Movies"), ("Waiting in the Trash", "zreclaim trashed"), ("Past clears", "zreclaim history")], id: \.1) { what, line in
+                HStack(spacing: 14.pt) {
+                    Text(what).font(Theme.font(13)).foregroundStyle(Paint.ink)
+                    Spacer(minLength: 8.pt)
+                    KitCommandBox(line, copy: store.copy).frame(width: 300.pt)
+                }
+                .padding(.leading, 14.pt).padding(.trailing, 10.pt).frame(height: 48.pt)
+            }
+        }
     }
 
     /// What the choice above picks out on this Mac.
@@ -90,16 +96,20 @@ struct SettingsRoom: View {
 
     @ViewBuilder private var access: some View {
         let unseen = store.report?.unseen ?? [], known = store.report != nil, all = known && unseen.isEmpty
-        HStack(spacing: 14.pt) {
-            KitTile(all ? "checkmark.shield" : known ? "lock.shield" : "questionmark", all ? Paint.green : known ? Paint.amber : Paint.slate, side: 46)
-            VStack(alignment: .leading, spacing: 3.pt) {
-                Text(all ? "Every folder was looked at" : known ? "\(Words.count(unseen.count, "place")) not looked at" : "Not scanned yet").font(Theme.font(16, .semibold)).foregroundStyle(Paint.ink)
-                Text("Some folders need Full Disk Access").font(Theme.font(12.5)).foregroundStyle(Paint.ink2)
+        HStack(spacing: 12.pt) {
+            KitTile(all ? "checkmark.shield" : known ? "lock.shield" : "questionmark", all ? Paint.green : known ? Paint.amber : Paint.slate, side: 36)
+            VStack(alignment: .leading, spacing: 2.pt) {
+                Text(all ? "Every folder was looked at" : known ? "\(Words.count(unseen.count, "place")) not looked at" : "Not scanned yet").font(Theme.font(14, .semibold)).foregroundStyle(Paint.ink)
+                Text("Some folders need Full Disk Access").font(Theme.font(12)).foregroundStyle(Paint.ink3)
             }
             Spacer(minLength: 8.pt)
             Button { store.reveal(Theme.fullDiskAccess) } label: { Label("Privacy settings", systemImage: "arrow.up.forward.app") }.buttonStyle(KitButton(all ? .soft : .main))
         }
-        .padding(16.pt).modifier(KitCard()).setting("access")
+        .padding(.horizontal, 14.pt).frame(height: 62.pt).setting("access")
+    }
+
+    @ViewBuilder private var notLooked: some View {
+        let unseen = store.report?.unseen ?? []
         if !unseen.isEmpty {
             KitSettings("Not looked at") {
                 ForEach(unseen.prefix(40), id: \.path) { place in
@@ -118,9 +128,8 @@ struct SettingsRoom: View {
     // MARK: Command
 
     @ViewBuilder private var command: some View {
-        KitSettings {
             HStack(spacing: 12.pt) {
-                KitTile("terminal", store.runner.path.isEmpty ? Paint.bad : Paint.green, side: 34)
+                KitTile("terminal", store.runner.path.isEmpty ? Paint.bad : Paint.green, side: 36)
                 VStack(alignment: .leading, spacing: 2.pt) {
                     Text(store.runner.path.isEmpty ? "zreclaim is not installed" : "zreclaim \(store.version)").font(Theme.font(14, .semibold)).foregroundStyle(Paint.ink)
                     Text(Words.short(store.runner.path, home: NSHomeDirectory())).font(Theme.font(12)).foregroundStyle(Paint.ink3).textSelection(.enabled)
@@ -128,17 +137,8 @@ struct SettingsRoom: View {
                 Spacer(minLength: 0)
                 if let report = store.report { Text("Scanned \(Words.ago(report.scannedAt))").font(Theme.font(12)).foregroundStyle(Paint.ink2).help(Words.exact(report.scannedAt)) }
             }
-            .padding(.horizontal, 14.pt).frame(height: 60.pt)
-        }
-        .setting("command")
-        VStack(alignment: .leading, spacing: 8.pt) {
-            KitHead("In a terminal").padding(.leading, 2.pt)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10.pt), GridItem(.flexible())], spacing: 10.pt) {
-                ForEach([("What could go", "zreclaim home"), ("Inside a folder", "zreclaim look ~/Movies"), ("Waiting in the Trash", "zreclaim trashed"), ("Past clears", "zreclaim history")], id: \.1) { what, line in
-                    KitCommandBox(line, copy: store.copy).help(what)
-                }
-            }
-        }
+            .padding(.horizontal, 14.pt).frame(height: 62.pt)
+            .setting("command")
     }
 
     // MARK: Keys

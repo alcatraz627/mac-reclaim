@@ -131,28 +131,35 @@ private struct Details: View {
         }
     }
 
+    /// What ticks it on a line of its own; what only looks at it under that.
     private var actions: some View {
-        let unused = store.unused(thing).filter { store.ticked[$0.id] == nil }
-        return Flow(gap: 6.pt) {
-            if thing.kids.isEmpty, thing.ready {
-                let on = store.tick(thing) == .all
-                Button { store.toggle(thing) } label: { Label(on ? "Untick" : thing.folder ? "Tick all of it" : "Tick to clear", systemImage: on ? "xmark" : "checkmark") }.buttonStyle(KitButton(.soft, tint: Paint.app))
-            }
-            if unused.count > 1 {
-                Button { store.tickUnused(thing) } label: {
-                    Label("Tick the \(unused.count) untouched for \(store.idleWords), \(Words.room(unused.reduce(0) { $0 + $1.gives }))", systemImage: "checkmark")
+        let unused = store.unused(thing).filter { store.ticked[$0.id] == nil }, whole = thing.kids.isEmpty && thing.ready
+        return VStack(alignment: .leading, spacing: 7.pt) {
+            if whole || unused.count > 1 {
+                Flow(gap: 7.pt) {
+                    if whole {
+                        let on = store.tick(thing) == .all
+                        Button { store.toggle(thing) } label: { Label(on ? "Untick" : thing.folder ? "Tick all of it" : "Tick to clear", systemImage: on ? "xmark" : "checkmark") }.buttonStyle(KitButton(.soft, tint: Paint.app))
+                    }
+                    if unused.count > 1 {
+                        Button { store.tickUnused(thing) } label: {
+                            Label("Tick the \(unused.count) untouched for \(store.idleWords), \(Words.room(unused.reduce(0) { $0 + $1.gives }))", systemImage: "checkmark")
+                        }
+                        .buttonStyle(KitButton(.soft, tint: Paint.app))
+                    }
                 }
-                .buttonStyle(KitButton(.soft, tint: Paint.app))
             }
-            if thing.held != nil {
-                Button { store.lookAgain(thing) } label: { Label("Look again", systemImage: "arrow.clockwise") }.buttonStyle(KitButton(.soft)).disabled(store.busy)
-            }
-            if thing.id == Thing.outside, store.report?.unseen.isEmpty == false { AllowButton(store: store) }
-            if thing.path != nil {
-                Button { store.show(thing) } label: { Label("Show in Finder", systemImage: "magnifyingglass") }.buttonStyle(KitButton(.soft)).help("⌘O")
-            }
-            if let command = store.command(thing) {
-                Button { store.copy(command) } label: { Label("Copy command", systemImage: "terminal") }.buttonStyle(KitButton(.soft)).help(command.count < 400 ? command : "⌘C")
+            Flow(gap: 7.pt) {
+                if thing.held != nil {
+                    Button { store.lookAgain(thing) } label: { Label("Look again", systemImage: "arrow.clockwise") }.buttonStyle(KitButton(.soft)).disabled(store.busy)
+                }
+                if thing.id == Thing.outside, store.report?.unseen.isEmpty == false { AllowButton(store: store) }
+                if thing.path != nil {
+                    Button { store.show(thing) } label: { Label("Show in Finder", systemImage: "magnifyingglass") }.buttonStyle(KitButton(.soft)).help("⌘O")
+                }
+                if let command = store.command(thing) {
+                    Button { store.copy(command) } label: { Label("Copy command", systemImage: "terminal") }.buttonStyle(KitButton(.soft)).help(command.count < 400 ? command : "⌘C")
+                }
             }
         }
     }
@@ -351,7 +358,7 @@ private struct ReceiptView: View {
                         KitTile("trash", Paint.violet, side: 30)
                         VStack(alignment: .leading, spacing: 1.pt) {
                             Text("\(waiting.count) in the Trash for 7 days").font(Theme.font(13, .semibold)).foregroundStyle(Paint.ink)
-                            Text("Only what mac-reclaim put there").font(Theme.font(12)).foregroundStyle(Paint.ink3)
+                            Text("Only from mac-reclaim").font(Theme.font(12)).foregroundStyle(Paint.ink3)
                         }
                         Spacer(minLength: 6.pt)
                         TrashButtons(store: store, ids: waiting.compactMap(\.trash))
@@ -437,15 +444,17 @@ private struct Trouble: View {
 private struct TrashButtons: View {
     @ObservedObject var store: Store
     let ids: [String]
+    /// On a row among others the red waits for the pointer.
+    var quiet = false
     /// What the first press was about. Anything else in the list since, and it asks again.
     @State private var sure: [String] = []
     var body: some View {
         if !store.settling.isDisjoint(with: ids) { ProgressView().controlSize(.small) }
         else {
             HStack(spacing: 2.pt) {
-                Button { store.putBack(ids) } label: { Label("Put back", systemImage: "arrow.uturn.backward") }.buttonStyle(KitButton()).disabled(store.busy)
+                Button { store.putBack(ids) } label: { Label("Put back", systemImage: "arrow.uturn.backward") }.buttonStyle(KitButton(tint: quiet ? Paint.ink2 : nil, over: Paint.ink)).disabled(store.busy)
                 Button { if sure == ids { store.empty(ids) } else { sure = ids } } label: { Label(sure == ids ? "Delete for good" : "Empty now", systemImage: "trash") }
-                    .buttonStyle(KitButton(sure == ids ? .soft : .quiet, tint: Paint.bad)).disabled(store.busy)
+                    .buttonStyle(KitButton(sure == ids ? .soft : .quiet, tint: quiet && sure != ids ? Paint.ink2 : Paint.bad, over: Paint.bad)).disabled(store.busy)
                     .onHover { if !$0 { sure = [] } }
             }
         }
@@ -454,56 +463,90 @@ private struct TrashButtons: View {
 
 // MARK: Cleared
 
-/// What came back in all, and a bar for each clear.
+/// What came back in all, a bar for each clear, and what most of it was.
 struct PastTop: View {
     @ObservedObject var store: Store
     @State private var over: Int?
 
     var body: some View {
-        let past = store.past ?? [], back = past.reduce(0) { $0 + max($1.freedBytes, 0) }
-        HStack(spacing: 28.pt) {
-            VStack(alignment: .leading, spacing: 3.pt) {
-                Text("Given back").font(Theme.font(12.5)).foregroundStyle(Paint.ink2)
-                Text(store.past == nil ? "Reading" : back > 0 ? "+\(Words.room(back))" : "0 GB").font(Theme.font(32, .semibold)).foregroundStyle(back > 0 ? Paint.green : Paint.ink3).monospacedDigit()
-                Text(past.isEmpty ? "No clears yet" : "\(Words.count(past.count, "time")) since \(Date(timeIntervalSince1970: past.map(\.at).min() ?? 0).formatted(.dateTime.day().month(.wide)))")
-                    .font(Theme.font(12.5)).foregroundStyle(Paint.ink3)
+        let past = store.past ?? [], kinds = Self.kinds(past)
+        // Its halves stand over the halves under it.
+        GeometryReader { space in
+            let half = max(space.size.width * 0.535, 410)
+            HStack(alignment: .top, spacing: 0) {
+                total(past).padding(.leading, 20.pt).padding(.trailing, 36.pt)
+                if !past.isEmpty { chart(past, Int((half - 20.pt - 36.pt - 200.pt) / 18.pt)) }
+                Spacer(minLength: 0)
             }
-            .fixedSize()
-            chart(past)
+            .frame(width: half, alignment: .leading)
+            .overlay(alignment: .topTrailing) { if !kinds.isEmpty { mostOf(kinds, space.size.width - half - 42.pt).offset(x: space.size.width - half - 22.pt) } }
         }
-        .padding(.leading, 28.pt).padding(.trailing, 22.pt).padding(.bottom, 16.pt).padding(.top, 2.pt)
-        .frame(height: 148.pt)
+        .padding(.top, 4.pt).frame(height: 116.pt)
+    }
+
+    private func total(_ past: [Contract.Past]) -> some View {
+        let back = past.reduce(0) { $0 + max($1.freedBytes, 0) }
+        return VStack(alignment: .leading, spacing: 4.pt) {
+            Text("Given back").font(Theme.font(12.5)).foregroundStyle(Paint.ink2)
+            Text(store.past == nil ? "Reading" : back > 0 ? "+\(Words.room(back))" : "0 GB").font(Theme.font(32, .semibold)).foregroundStyle(back > 0 ? Paint.green : Paint.ink3).monospacedDigit()
+            Text(past.isEmpty ? "No clears yet" : "\(Words.count(past.count, "time")) since \(Date(timeIntervalSince1970: past.map(\.at).min() ?? 0).formatted(.dateTime.day().month(.wide)))")
+                .font(Theme.font(12.5)).foregroundStyle(Paint.ink3)
+        }
+        .fixedSize()
     }
 
     /// The last clears, the newest first as in the list under it, each in the colour of what it was about.
-    private func chart(_ past: [Contract.Past]) -> some View {
-        let slots = 24, shown = Array(past.prefix(slots)), top = Double(max(shown.map { size($0) }.max() ?? 1, 1))
-        return VStack(alignment: .leading, spacing: 6.pt) {
+    private func chart(_ past: [Contract.Past], _ most: Int) -> some View {
+        let shown = Array(past.prefix(max(most, 3))), top = Double(max(shown.map { size($0) }.max() ?? 1, 1))
+        return VStack(alignment: .leading, spacing: 7.pt) {
             Group {
                 if let over, shown.indices.contains(over) {
                     let one = shown[over]
-                    Text("\(PastList.title(one)), \(Words.bytes(size(one))), \(Words.ago(one.at))").foregroundStyle(Paint.ink)
-                } else { Text(shown.isEmpty ? "" : "Newest first").foregroundStyle(Paint.ink3) }
+                    Text("\(Words.bytes(size(one))), \(Words.ago(one.at))").foregroundStyle(Paint.ink)
+                } else { Text("Newest first").foregroundStyle(Paint.ink2) }
             }
-            .font(Theme.font(12)).lineLimit(1).monospacedDigit()
-            HStack(alignment: .bottom, spacing: 6.pt) {
-                ForEach(0..<slots, id: \.self) { at in
+            .font(Theme.font(12.5)).lineLimit(1).monospacedDigit()
+            HStack(alignment: .bottom, spacing: 5.pt) {
+                ForEach(shown.indices, id: \.self) { at in
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        if at < shown.count {
-                            let one = shown[at]
-                            RoundedRectangle(cornerRadius: 3.pt, style: .continuous).fill(PastList.fill(one).opacity(over == nil || over == at ? 1 : 0.45))
-                                .frame(height: max(CGFloat(Double(size(one)) / top) * 74.pt, 4.pt))
-                        } else { RoundedRectangle(cornerRadius: 2.pt).fill(Paint.track).frame(height: 3.pt) }
+                        UnevenRoundedRectangle(topLeadingRadius: 4.pt, topTrailingRadius: 4.pt, style: .continuous).fill(PastList.fill(shown[at]).opacity(over == nil || over == at ? 1 : 0.45))
+                            .frame(height: max(CGFloat(Double(size(shown[at])) / top) * 66.pt, 3.pt))
                     }
-                    .frame(maxWidth: .infinity).contentShape(Rectangle())
-                    .onHover { if $0, at < shown.count { over = at } else if over == at { over = nil } }
+                    .frame(width: (shown.count > 8 ? 13 : 24).pt).contentShape(Rectangle())
+                    .onHover { if $0 { over = at } else if over == at { over = nil } }
+                    .help("\(PastList.title(shown[at])), \(Words.bytes(size(shown[at]))), \(Words.ago(shown[at].at))")
                 }
             }
-            .frame(height: 74.pt)
+            .frame(height: 66.pt)
+            .overlay(alignment: .bottom) { Rectangle().fill(Paint.ink3.opacity(0.35)).frame(height: 1).offset(y: 1) }
             .animation(KitMotion.fast, value: over)
         }
+        .frame(minWidth: 130.pt, alignment: .leading)
     }
+
+    /// The kinds that gave back the most.
+    private func mostOf(_ kinds: [(name: String, bytes: Int64, tint: Color)], _ wide: CGFloat) -> some View {
+        let top = Double(max(kinds.first?.bytes ?? 1, 1))
+        return VStack(alignment: .leading, spacing: 9.pt) {
+            Text("Most of it").font(Theme.font(12.5)).foregroundStyle(Paint.ink2)
+            ForEach(kinds, id: \.name) { kind in
+                HStack(spacing: 12.pt) {
+                    Text(kind.name).font(Theme.font(13)).foregroundStyle(Paint.ink).lineLimit(1).truncationMode(.tail).frame(width: min(wide * 0.47, 210.pt), alignment: .leading)
+                    KitBar(Double(kind.bytes) / top, kind.tint, height: 6)
+                    Text(Words.room(kind.bytes)).font(Theme.font(13, .semibold)).foregroundStyle(Paint.ink).monospacedDigit().frame(width: 62.pt, alignment: .trailing)
+                }
+            }
+        }
+        .frame(width: max(wide, 10))
+    }
+    private static func kinds(_ past: [Contract.Past]) -> [(name: String, bytes: Int64, tint: Color)] {
+        var sums: [String: (Int64, Color)] = [:]
+        for one in past where one.freedBytes > 5_000_000 { sums[PastList.title(one), default: (0, PastList.fill(one))].0 += one.freedBytes }
+        let all = sums.map { (name: $0.key, bytes: $0.value.0, tint: $0.value.1) }.sorted { ($0.bytes, $1.name) > ($1.bytes, $0.name) }
+        return all.count > 1 ? Array(all.prefix(3)) : []
+    }
+
     /// What it gave back, or what it moved for one that made no room yet.
     private func size(_ one: Contract.Past) -> Int64 { max(one.freedBytes, one.done.reduce(0) { $0 + ($1.givesBack ?? $1.bytes ?? 0) }) }
 }
@@ -638,7 +681,7 @@ struct WaitingPane: View {
                 Text(item.due ? "7 days are over" : left < 1 ? "Last day" : "\(Words.count(Int(left.rounded(.up)), "day")) left").font(Theme.font(12)).foregroundStyle(item.due ? Paint.amber : Paint.ink2).fixedSize()
                     .help("Until \(Words.exact(item.until))")
                 Spacer(minLength: 4.pt)
-                TrashButtons(store: store, ids: [item.id])
+                TrashButtons(store: store, ids: [item.id], quiet: store.trashed.count > 1)
             }
         }
         .padding(12.pt)

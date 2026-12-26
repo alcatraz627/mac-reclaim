@@ -6,7 +6,9 @@ import SwiftUI
 struct DiskRing: View {
     @ObservedObject var store: Store
     @Binding var over: Thing.Section?
-    var side: CGFloat = 132
+    /// Smaller where the window is short.
+    var low = false
+    private var side: CGFloat { low ? 98 : 132 }
 
     private struct Part: Identifiable { let section: Thing.Section, from: Double, to: Double; var id: String { section.rawValue } }
 
@@ -58,11 +60,11 @@ struct DiskRing: View {
             let room = Words.room(report.freeBytes + max(more, 0)).split(separator: " ")
             VStack(spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 3.pt) {
-                    Text(room.first ?? "").font(Theme.font(29, .semibold)).monospacedDigit().contentTransition(.identity)
-                    Text(room.last ?? "").font(Theme.font(12, .medium)).foregroundStyle(more > 0 ? Paint.green : Paint.ink2)
+                    Text(room.first ?? "").font(Theme.font(low ? 19 : 29, .semibold)).monospacedDigit().contentTransition(.identity)
+                    Text(room.last ?? "").font(Theme.font(low ? 9.5 : 12, .medium)).foregroundStyle(more > 0 ? Paint.green : Paint.ink2)
                 }
                 .foregroundStyle(more > 0 ? Paint.green : Paint.ink)
-                Text(more > 0 ? "free after" : "free").font(Theme.font(12)).foregroundStyle(Paint.ink2)
+                Text(more > 0 ? "free after" : "free").font(Theme.font(low ? 11 : 12)).foregroundStyle(Paint.ink2)
             }
             .lineLimit(1).fixedSize()
         } else {
