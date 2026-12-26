@@ -497,7 +497,7 @@ struct PastTop: View {
 
     /// The last clears, the newest first as in the list under it, each in the colour of what it was about.
     private func chart(_ past: [Contract.Past], _ most: Int) -> some View {
-        let shown = Array(past.prefix(max(most, 3))), top = Double(max(shown.map { size($0) }.max() ?? 1, 1))
+        let shown = Array(past.prefix(max(most, 3))), dated = shown.count < 6, high: CGFloat = dated ? 52 : 68, top = Double(max(shown.map { size($0) }.max() ?? 1, 1))
         return VStack(alignment: .leading, spacing: 7.pt) {
             Group {
                 if let over, shown.indices.contains(over) {
@@ -506,20 +506,31 @@ struct PastTop: View {
                 } else { Text("Newest first").foregroundStyle(Paint.ink2) }
             }
             .font(Theme.font(12.5)).lineLimit(1).monospacedDigit()
-            HStack(alignment: .bottom, spacing: 5.pt) {
+            HStack(alignment: .bottom, spacing: (dated ? 10 : 5).pt) {
                 ForEach(shown.indices, id: \.self) { at in
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
                         UnevenRoundedRectangle(topLeadingRadius: 4.pt, topTrailingRadius: 4.pt, style: .continuous).fill(PastList.fill(shown[at]).opacity(over == nil || over == at ? 1 : 0.45))
-                            .frame(height: max(CGFloat(Double(size(shown[at])) / top) * 66.pt, 3.pt))
+                            .frame(height: max(CGFloat(Double(size(shown[at])) / top) * high.pt, 3.pt))
                     }
-                    .frame(width: (shown.count > 8 ? 13 : 24).pt).contentShape(Rectangle())
+                    .frame(width: (dated ? 44 : 13).pt).contentShape(Rectangle())
                     .onHover { if $0 { over = at } else if over == at { over = nil } }
                     .help("\(PastList.title(shown[at])), \(Words.bytes(size(shown[at]))), \(Words.ago(shown[at].at))")
                 }
             }
-            .frame(height: 66.pt)
+            .frame(height: high.pt)
             .overlay(alignment: .bottom) { Rectangle().fill(Paint.ink3.opacity(0.35)).frame(height: 1).offset(y: 1) }
+            // A few are told apart by their day; many are read as a shape.
+            .overlay(alignment: .bottomLeading) {
+                if dated {
+                    HStack(spacing: 10.pt) {
+                        ForEach(shown.indices, id: \.self) { at in
+                            Text(Date(timeIntervalSince1970: shown[at].at).formatted(.dateTime.day().month(.abbreviated))).font(Theme.font(11)).foregroundStyle(over == at ? Paint.ink : Paint.ink3).lineLimit(1).fixedSize().frame(width: 44.pt)
+                        }
+                    }
+                    .offset(y: 18.pt)
+                }
+            }
             .animation(KitMotion.fast, value: over)
         }
         .frame(minWidth: 130.pt, alignment: .leading)

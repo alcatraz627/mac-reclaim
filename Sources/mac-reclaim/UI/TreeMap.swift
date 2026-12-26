@@ -65,9 +65,8 @@ struct TreeMap: View {
         func fits(_ box: CGRect) -> Bool { box.width >= least.width && box.height >= least.height }
         let all = lay(sizes, in: whole)
         if sizes.count < 5 || all.allSatisfy(fits) { return (sizes.count, all) }
-        var best = (sizes.count, all)
-        // Every one with a name is wanted, so the longest row of them that fits is kept.
-        for count in stride(from: sizes.count - 2, through: 3, by: -1) {
+        // As many as can keep their names. In a map too small for that, all of them as they are.
+        for count in stride(from: sizes.count - 2, through: 2, by: -1) {
             let rest = sizes[count...].reduce(0, +)
             // Laid in order of size, as they all are; the last block goes to its own place.
             let at = sizes[..<count].firstIndex { $0 < rest } ?? count
@@ -75,10 +74,9 @@ struct TreeMap: View {
             row.insert(rest, at: at)
             var boxes = lay(row, in: whole)
             boxes.append(boxes.remove(at: at))
-            best = (count, boxes)
-            if boxes.allSatisfy(fits) { break }
+            if boxes.allSatisfy(fits) { return (count, boxes) }
         }
-        return best
+        return (sizes.count, all)
     }
 
     /// The small ones together. A press lists them by name.
@@ -98,7 +96,7 @@ struct TreeMap: View {
                 ForEach(things.prefix(named)) { thing in
                     HStack(spacing: 6.pt) {
                         RoundedRectangle(cornerRadius: 1.5.pt, style: .continuous).fill(Theme.fill(thing.section)).frame(width: 4.pt, height: 11.pt)
-                        Text(thing.name).font(Theme.font(11.5)).foregroundStyle(Paint.ink2).truncationMode(.tail)
+                        Text(thing.name.components(separatedBy: ": ")[0]).font(Theme.font(11.5)).foregroundStyle(Paint.ink2).truncationMode(.tail).minimumScaleFactor(0.85)
                         Spacer(minLength: 0)
                         if size.width > 190.pt { Text(Words.room(thing.disk)).font(Theme.font(11.5)).foregroundStyle(Paint.ink3).monospacedDigit().fixedSize() }
                     }
@@ -144,7 +142,7 @@ struct TreeMap: View {
                 let across = Double(size.width) - 2 * pad.pt
                 guard wide(longest, points) + 2 < across else { continue }
                 let lines = (wide(thing.name, points) * 1.15 / across).rounded(.up) * (points + 3).ft
-                if lines + (points + 3).ft + 2 * pad.pt < size.height { return (thing.name, points, pad, true) }
+                if lines + (points + 3).ft + 2 * pad.pt < size.height, wide(Words.room(thing.disk), points - 0.5) < across { return (thing.name, points, pad, true) }
                 if lines + pad.pt < size.height { return (thing.name, points, pad, false) }
             }
             // A name too long for its block keeps the whole words that fit, and never a part of one.

@@ -2,7 +2,16 @@
 
 ## Unreleased
 
+### Added
+- The ring is back at the top, with the four parts of the disk beside it.
+- Small things on the map are listed together by name.
+- Cleared shows each clear by its day and which kinds gave back the most.
+
 ### Changed
+- The whole look: type, colours, fields and buttons, on parts shared with mac-convert.
+- The question before a clear says first how much is gone at once and how much goes to the Trash.
+- In a short window the top gives its room to the list.
+- Settings takes the place of the window, with five text sizes.
 - The app is called mac-reclaim, everywhere. It was Space.
 
 ## 0.2.0 (2026-12-26)
