@@ -9,6 +9,9 @@ import SwiftUI
 /// Everything sits inside this one name, because some apps compile the kit in
 /// with their own sources and already have a `Card` or a `ReleaseNotes`.
 public enum SettingsKit {
+    /// Set by an app that opens Settings in its own window, so the two are one place: the page, the
+    /// sidebar, and the chosen row. Without it Settings has the system's own surfaces.
+    nonisolated(unsafe) public static var paint: (page: Color, side: Color, chosen: Color)?
 
     // MARK: What an app says about itself
 
@@ -221,7 +224,7 @@ public enum SettingsKit {
                 }
                 .padding(.horizontal, 8 * k).padding(.vertical, 5 * k)
                 .background(RoundedRectangle(cornerRadius: 7 * k, style: .continuous)
-                    .fill(on ? Color.accentColor : Color.primary.opacity(over ? 0.07 : 0)))
+                    .fill(on ? SettingsKit.paint?.chosen ?? Color.accentColor : Color.primary.opacity(over ? 0.07 : 0)))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -283,7 +286,7 @@ public enum SettingsKit {
                 .padding(.bottom, 12 * k)
                 .frame(width: 210 * k)
                 .frame(maxHeight: .infinity)
-                .background(VisualEffect(material: .sidebar).ignoresSafeArea())
+                .background { if let paint = SettingsKit.paint { paint.side.ignoresSafeArea() } else { VisualEffect(material: .sidebar).ignoresSafeArea() } }
                 Divider()
                 VStack(alignment: .leading, spacing: 0) {
                     Text(pages.first { $0.id == chosen }?.title ?? "").font(.system(size: 18 * k, weight: .semibold))
@@ -291,7 +294,7 @@ public enum SettingsKit {
                     content(chosen).id(chosen).transition(.opacity).finds(search)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(Color(nsColor: .windowBackgroundColor))
+                .background(SettingsKit.paint?.page ?? Color(nsColor: .windowBackgroundColor))
                 .animation(SettingsKit.fast, value: chosen)
             }
             .ignoresSafeArea(.container, edges: .top)

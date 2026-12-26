@@ -9,24 +9,27 @@ enum KeyMap {
     }
 
     static let listed: [Entry] = [
-        .init(title: "Move", keys: "↑ ↓  j k"),
+        .init(title: "Move", keys: "↑ ↓ or J K"),
         .init(title: "Go inside, come back", keys: "→ ←"),
+        .init(title: "Search", keys: "⌘F or /"),
+        .init(title: "Cleared, and back", keys: "⌘L"),
         .init(title: "Tick", keys: "Space"),
+        .init(title: "Make room: safe, 50 GB, 100 GB", keys: "⌘1 ⌘2 ⌘3"),
         .init(title: "Clear what is ticked", keys: "⌘Return"),
         .init(title: "Confirm", keys: "⌘Return"),
-        .init(title: "Make room: safe, 50 GB, 100 GB", keys: "⌘1 – ⌘3"),
         .init(title: "Show in Finder", keys: "⌘O"),
         .init(title: "Quick Look", keys: "⌘Y"),
         .init(title: "Copy its command", keys: "⌘C"),
-        .init(title: "Search", keys: "⌘F  /"),
-        .init(title: "Cleared, and back", keys: "⌘L"),
         .init(title: "Scan again", keys: "⌘R"),
         .init(title: "Text size", keys: "⌘+ ⌘− ⌘0"),
         .init(title: "Settings", keys: "⌘,"),
         .init(title: "Keys", keys: "⌘/"),
-        .init(title: "Back one step", keys: "esc"),
+        .init(title: "Back one step", keys: "Esc"),
         .init(title: "Close, quit", keys: "⌘W ⌘Q"),
     ]
+
+    /// The same, by what a person is doing.
+    static let groups: [(String, [Entry])] = [("The list", Array(listed[0...3])), ("Clearing", Array(listed[4...7])), ("One thing", Array(listed[8...10])), ("The window", Array(listed[11...]))]
 
     private enum Code: UInt16 { case ret = 36, tab = 48, space = 49, delete = 51, esc = 53, left = 123, right = 124, down = 125, up = 126 }
 
@@ -47,6 +50,7 @@ enum KeyMap {
             return !command
         }
         if store.overlay != nil {
+            if typing { return false }    // the search box of Settings
             if code == .esc { store.overlay = nil; return true }
             if command && (letter == "," || letter == "/") { store.overlay = nil; return true }
             return !command

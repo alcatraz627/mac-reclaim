@@ -46,8 +46,8 @@ struct TreeMap: View {
             let boxes = Self.lay(shown.map { Double($0.disk) }, in: CGRect(origin: .zero, size: space.size))
             ZStack(alignment: .topLeading) {
                 ForEach(Array(zip(shown, boxes)), id: \.0.id) { thing, box in
-                    Block(store: store, thing: thing, size: CGSize(width: box.width - 2, height: box.height - 2)) { press(thing) }
-                        .offset(x: box.minX, y: box.minY)
+                    Block(store: store, thing: thing, size: CGSize(width: box.width - 4, height: box.height - 4)) { press(thing) }
+                        .offset(x: box.minX + 2, y: box.minY + 2)
                 }
             }
             .animation(KitMotion.move, value: shown.map(\.disk))
@@ -68,43 +68,57 @@ struct TreeMap: View {
         }
         /// The largest words that fit, or none in a block too small for any.
         private var words: (size: CGFloat, pad: CGFloat, room: Bool, cut: Bool)? {
-            let longest = Double(thing.name.split(separator: " ").map(\.count).max() ?? 0), count = Double(thing.name.count)
-            for (points, pad) in [(12.0, 8.0), (10.0, 5.0)] {
-                let letter = points * 0.6, across = Double(size.width) - 2 * pad.pt
-                let lines = (count * letter.ft / max(across, 1)).rounded(.up) * (points + 3).ft
-                guard longest * letter.ft < across else { continue }
+            func wide(_ s: String, _ points: Double) -> Double {
+                Double((s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: points.ft, weight: .medium)]).width)
+            }
+            let longest = thing.name.split(whereSeparator: { " -".contains($0) }).map(String.init).max { wide($0, 12) < wide($1, 12) } ?? ""
+            for (points, pad) in [(12.5, 10.0), (11.0, 7.0)] {
+                let across = Double(size.width) - 2 * pad.pt
+                guard wide(longest, points) + 2 < across else { continue }
+                let lines = (wide(thing.name, points) * 1.15 / across).rounded(.up) * (points + 3).ft
                 if lines + (points + 3).ft + 2 * pad.pt < size.height { return (points, pad, true, false) }
                 if lines + pad.pt < size.height { return (points, pad, false, false) }
             }
             // A long name in a block of a fair size is cut short rather than left out.
-            return size.width > 44.pt && size.height > 34.pt ? (10, 5, size.height > 40.pt, true) : nil
+            return size.width > 44.pt && size.height > 34.pt ? (11, 7, size.height > 42.pt, true) : nil
         }
 
         var body: some View {
+            let shape = RoundedRectangle(cornerRadius: min(7.pt, max(min(size.width, size.height) / 4, 2)), style: .continuous)
+            let tint = Theme.fill(thing.section)
             Button(action: press) {
-                Rectangle().fill(Theme.block(thing.section))
+                shape.fill(Paint.raised)
+                    .overlay(shape.fill(tint.opacity(thing.section == .stays ? 0.20 : 0.30)))
+                    .overlay(shape.fill(LinearGradient(colors: [tint.opacity(0.12), .clear], startPoint: .top, endPoint: .bottom)))
                     .overlay(alignment: .bottom) {
-                        if going > 0 { Stripes(gap: 9).stroke(Color.white.opacity(0.4), lineWidth: 3).frame(height: size.height * going).clipped() }
+                        if going > 0 { Stripes(gap: 8).stroke(tint.opacity(words == nil ? 0.8 : 0.42), lineWidth: 2.6).frame(height: size.height * going).clipped() }
                     }
-                    .overlay(alignment: .topLeading) {
-                        if let words {
-                            VStack(alignment: .leading, spacing: 1.pt) {
-                                Text(thing.name).font(Theme.font(words.size, .semibold)).multilineTextAlignment(.leading).lineLimit(words.cut ? 1 : nil)
-                                if words.room { Text(Words.room(thing.disk)).font(Theme.font(words.size - 0.5)).opacity(0.85).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8) }
-                            }
-                            .foregroundStyle(.white).padding(.horizontal, words.pad.pt).padding(.vertical, (words.pad - 2).pt)
-                            .frame(width: size.width, height: size.height, alignment: .topLeading)
-                        }
-                    }
-                    .brightness(over ? 0.08 : 0)
+                    .overlay(alignment: .topLeading) { face }
+                    .overlay(shape.strokeBorder(tint.opacity(over ? 0.95 : 0.42), lineWidth: 1))
                     .frame(width: max(size.width, 1), height: max(size.height, 1))
-                    .clipShape(RoundedRectangle(cornerRadius: 5.pt, style: .continuous))
+                    .clipShape(shape)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .onHover { over = $0 }
+            .animation(KitMotion.fast, value: over)
             .help("\(thing.name), \(Words.bytes(thing.disk))")
             .accessibilityLabel("\(thing.name), \(Words.bytes(thing.disk))")
+        }
+
+        /// Its name and size, under its symbol where there is room for one.
+        @ViewBuilder private var face: some View {
+            if let words {
+                VStack(alignment: .leading, spacing: 2.pt) {
+                    if size.height > 104.pt, size.width > 84.pt {
+                        Image(systemName: Theme.symbol(thing)).font(Theme.font(17)).foregroundStyle(Theme.colour(thing.section)).padding(.bottom, 4.pt)
+                    }
+                    Text(thing.name).font(Theme.font(words.size, .medium)).foregroundStyle(Paint.ink).multilineTextAlignment(.leading).lineLimit(words.cut ? 1 : nil)
+                    if words.room { Text(Words.room(thing.disk)).font(Theme.font(words.size - 0.5)).foregroundStyle(Paint.ink2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8) }
+                }
+                .padding(.horizontal, words.pad.pt).padding(.vertical, (words.pad - 2).pt)
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+            }
         }
     }
 }

@@ -49,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, @pre
     /// The window, also used out of sight by the pictures and rehearsals.
     static func makeWindow(store: Store, look: LookStore, size: NSSize = NSSize(width: 1060, height: 720), stage: Bool = false) -> NSWindow {
         let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        Paint.app = Paint.blue
+        SettingsKit.paint = (Paint.ground, Paint.side, Paint.solid(Paint.blue))
         let window: NSWindow = stage
             ? KitRehearsal.Stage(contentRect: NSRect(origin: NSPoint(x: 60, y: 60), size: size), styleMask: style, backing: .buffered, defer: false)
             : NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: style, backing: .buffered, defer: false)

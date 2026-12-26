@@ -2,58 +2,112 @@ import AppKit
 import ClaudeMacKit
 import SwiftUI
 
-/// Every colour, symbol and size. Views take them from here and from nowhere else.
+typealias Paint = KitPaint
+
+/// What the sections and the things in them look like. Greys, tints, type and every control come
+/// from the kit's `KitLook`; only what belongs to a disk is here.
 enum Theme {
     /// The text size in use. The root view is made again when it changes.
-    nonisolated(unsafe) static var size = SettingsKit.Size.medium
-
-    static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
-        func colour(_ rgb: UInt32) -> NSColor {
-            NSColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: 1)
-        }
-        return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? colour(dark) : colour(light) })
+    static var size: SettingsKit.Size {
+        get { Paint.size }
+        set { Paint.size = newValue }
     }
 
-    static let window = adaptive(0xFFFFFF, 0x232427)
-    static let side = adaptive(0xF5F6F8, 0x1D1E21)
-    /// The chosen one of a few.
-    static let lit = adaptive(0xFFFFFF, 0x4A4C52)
-    static let warn = adaptive(0xA96200, 0xF0A33A)
-    static let danger = adaptive(0xC93328, 0xF2665C)
-    static let good = adaptive(0x16866A, 0x35B08A)
-
-    /// One colour a section, in the strip, the list and the map: green goes freely, grey stays.
+    /// One colour a section, in the ring, the list and the map: green goes freely, grey stays.
     static func colour(_ section: Thing.Section) -> Color {
         switch section {
-        case .safe: return good
-        case .call: return adaptive(0x6257CF, 0x8F86E6)
-        case .yours: return adaptive(0x2F6CAB, 0x5B8FC9)
-        case .stays: return adaptive(0xA2A6B0, 0x5A5D66)
+        case .safe: return Paint.green
+        case .call: return Paint.violet
+        case .yours: return Paint.blue
+        case .stays: return Paint.slate
         }
     }
-    /// The same, dark enough for white words on it.
-    static func block(_ section: Thing.Section) -> Color {
+    /// The same for a drawing, where a line of text would be too strong or too faint.
+    /// Amber for a bar: words need it darker on white than a bar does.
+    static let amberFill = Paint.both(0xD98F1F, 0xE3AE58)
+    static func fill(_ section: Thing.Section) -> Color {
         switch section {
-        case .safe: return adaptive(0x157A61, 0x278A6B)
-        case .call: return adaptive(0x5A50BE, 0x746CBC)
-        case .yours: return adaptive(0x2C649E, 0x4A75A5)
-        case .stays: return adaptive(0x73777F, 0x4A4C53)
+        case .safe: return Paint.both(0x35A873, 0x4DB981)
+        case .call: return Paint.both(0x8069DE, 0x9682E4)
+        case .yours: return Paint.both(0x4C87E0, 0x5C93E6)
+        case .stays: return Paint.both(0xB3BAC6, 0x5A6170)
         }
+    }
+    static func symbol(_ section: Thing.Section) -> String {
+        switch section {
+        case .safe: return "arrow.triangle.2.circlepath"
+        case .call: return "hand.raised"
+        case .yours: return "folder"
+        case .stays: return "lock"
+        }
+    }
+
+    static func symbol(kind: String) -> String {
+        switch kind {
+        case "trash": return "trash"
+        case "python-cache": return "chevron.left.forwardslash.chevron.right"
+        case "npm", "pnpm", "pip", "uv": return "shippingbox"
+        case "homebrew": return "mug"
+        case "go-build", "go-modules", "gradle", "node-gyp", "build-output": return "hammer"
+        case "project-packages": return "cube"
+        case "browser-profiles", "old-browsers": return "globe"
+        case "ollama", "huggingface": return "brain"
+        case "android-emulators", "android-images": return "iphone"
+        case "installers": return "opticaldiscdrive"
+        case "claude-transcripts": return "text.bubble"
+        case "steam": return "gamecontroller"
+        default: return "archivebox"
+        }
+    }
+
+    /// A folder by its name, a file by its ending.
+    static func symbol(path: String, folder: Bool) -> String {
+        let name = (path as NSString).lastPathComponent.lowercased()
+        if folder {
+            switch name {
+            case "movies", "screen recordings", "tv", "videos": return "film"
+            case "music": return "music.note"
+            case "pictures", "photos": return "photo"
+            case "downloads": return "arrow.down.circle"
+            case "documents": return "doc.text"
+            case "desktop": return "menubar.dock.rectangle"
+            case "library", "application support", "containers": return "building.columns"
+            case "applications": return "square.grid.2x2"
+            case "code", "projects", "src", "developer": return "curlybraces"
+            default: return name.hasPrefix(".") ? "folder.badge.gearshape" : "folder"
+            }
+        }
+        switch (name as NSString).pathExtension {
+        case "mov", "mp4", "mkv", "avi", "m4v", "webm": return "film"
+        case "mp3", "m4a", "wav", "flac", "aac": return "music.note"
+        case "jpg", "jpeg", "png", "heic", "gif", "tiff", "webp", "raw": return "photo"
+        case "zip", "gz", "tar", "7z", "rar", "xz": return "doc.zipper"
+        case "dmg", "iso", "pkg", "img": return "opticaldiscdrive"
+        case "gguf", "safetensors", "bin", "onnx": return "brain"
+        case "pdf", "doc", "docx", "txt", "md": return "doc.text"
+        case "sqlite", "db": return "cylinder"
+        default: return "doc"
+        }
+    }
+
+    static func symbol(_ thing: Thing) -> String {
+        if thing.id == Thing.outside { return "macwindow" }
+        if thing.id.hasPrefix("k:") { return symbol(kind: String(thing.id.dropFirst(2))) }
+        if thing.id.hasPrefix("i:") { return symbol(kind: String(thing.id.dropFirst(2).prefix { $0 != "\u{0}" })) }
+        return symbol(path: thing.path ?? thing.name, folder: thing.folder)
     }
 
     static let goals: [(String, Int64)] = [("Safe only", 0), ("50 GB", 50_000_000_000), ("100 GB", 100_000_000_000)]
     static let fullDiskAccess = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
 
-    static func font(_ points: CGFloat, _ weight: Font.Weight = .regular, mono: Bool = false) -> Font {
-        .system(size: points.ft, weight: weight, design: mono ? .monospaced : .default)
-    }
+    static func font(_ points: CGFloat, _ weight: Font.Weight = .regular, mono: Bool = false) -> Font { Paint.font(points, weight, mono: mono) }
 }
 
 extension CGFloat {
     /// Padding, gaps, corners and drawings at the size in use.
-    var pt: CGFloat { self * Theme.size.space(drawnAt: .medium) }
+    var pt: CGFloat { Paint.s(self) }
     /// Text at the size in use.
-    var ft: CGFloat { self * Theme.size.text(drawnAt: .medium) }
+    var ft: CGFloat { Paint.t(self) }
 }
 extension Int {
     var pt: CGFloat { CGFloat(self).pt }
@@ -64,72 +118,24 @@ extension Double {
     var ft: CGFloat { CGFloat(self).ft }
 }
 
-/// A plain button: an icon and a word, a shade on hover, and at rest only when it leads its group.
-struct QuietButton: ButtonStyle {
-    var tint: Color = .accentColor
-    var rest: Double = 0
-    /// The colour under the pointer, for a button that should not shout until then.
-    var over: Color?
-    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, tint: tint, rest: rest, lit: over) }
-
-    private struct Face: View {
-        let configuration: ButtonStyle.Configuration
-        let tint: Color
-        let rest: Double
-        let lit: Color?
-        @State private var over = false
-        @Environment(\.isEnabled) private var enabled
-        var body: some View {
-            configuration.label
-                .font(Theme.font(12, .medium))
-                .foregroundStyle(enabled ? (over ? lit ?? tint : tint) : Color.secondary.opacity(0.55))
-                .padding(.horizontal, 8.pt).frame(minHeight: 24.pt)
-                .background(RoundedRectangle(cornerRadius: 6.pt, style: .continuous)
-                    .fill(enabled ? (over ? lit ?? tint : tint).opacity(configuration.isPressed ? 0.28 : over ? 0.16 : rest) : .clear))
-                .contentShape(Rectangle())
-                .onHover { over = $0 }
-                .scaleEffect(configuration.isPressed && !KitMotion.still ? 0.96 : 1)
-                .animation(KitMotion.fast, value: over)
-        }
-    }
+extension Thing {
+    /// Its symbol on the tint of its section.
+    func tile(_ side: CGFloat = 28) -> KitTile { KitTile(Theme.symbol(self), Theme.colour(section), side: side) }
+    /// What its row says it is worth: what comes back, or what it takes when nothing would.
+    var weight: Int64 { stays == nil && gives > 0 ? gives : disk }
 }
 
-/// A small state word: "In use", "No access".
-struct Chip: View {
-    let text: String
-    var tint: Color = .secondary
-    var symbol: String?
-    var body: some View {
-        HStack(spacing: 3.pt) {
-            if let symbol { Image(systemName: symbol) }
-            Text(text).lineLimit(1)
+/// Slanted lines, for what is ticked to go.
+struct Stripes: Shape {
+    var gap: CGFloat = 8
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        var x = rect.minX - rect.height
+        while x < rect.maxX {
+            p.move(to: CGPoint(x: x, y: rect.maxY))
+            p.addLine(to: CGPoint(x: x + rect.height, y: rect.minY))
+            x += gap
         }
-        .font(Theme.font(10.5, .medium))
-        .foregroundStyle(tint)
-        .padding(.horizontal, 6.pt).padding(.vertical, 1.5.pt)
-        .background(Capsule().fill(tint.opacity(0.14)))
-        .fixedSize()
-    }
-}
-
-/// A command as it will run, ready to copy.
-struct CommandBox: View {
-    let text: String
-    let copy: (String) -> Void
-    @State private var copied = false
-    var body: some View {
-        HStack(alignment: .top, spacing: 8.pt) {
-            ScrollView {
-                Text(text).font(Theme.font(11.5, mono: true)).foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-            }
-            .frame(height: min(CGFloat(text.split(separator: "\n").map { 1 + $0.count / 64 }.reduce(0, +)), 6) * 15.ft)
-            Button { copy(text); copied = true } label: { Image(systemName: copied ? "checkmark" : "doc.on.doc") }
-                .buttonStyle(QuietButton(tint: .secondary))
-                .help("Copy (⌘C)").accessibilityLabel("Copy command")
-        }
-        .padding(8.pt)
-        .background(RoundedRectangle(cornerRadius: 8.pt, style: .continuous).fill(Color.primary.opacity(0.055)))
+        return p
     }
 }

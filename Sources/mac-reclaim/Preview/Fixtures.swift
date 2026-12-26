@@ -202,7 +202,7 @@ enum Fixtures {
                 "gives_back": Int(gigabytes * gb), "at": at, "until": at + 7 * 86400, "due": days > 7, "state": state]
     }
     static func past(_ verb: String, _ name: String?, _ freed: Double, days: Double, done: [(String, Double, String?)], kept: [[String: String]] = []) -> [String: Any] {
-        ["at": Date().timeIntervalSince1970 - days * 86400, "verb": verb, "kind": NSNull(), "name": name as Any? ?? NSNull(), "to": verb == "trash" ? "trash" : "gone",
+        ["at": Date().timeIntervalSince1970 - days * 86400, "verb": verb, "kind": ["npm cache": "npm", "Compiled Python, source gone": "python-cache"][name ?? ""] as Any? ?? NSNull(), "name": name as Any? ?? NSNull(), "to": verb == "trash" ? "trash" : "gone",
          "promised_bytes": 0, "promised_gives_back": 0, "freed_bytes": Int(freed * gb), "free_before": 0, "free_bytes": 0, "kept": kept,
          "done": done.map { ["id": $0.0, "name": $0.0, "bytes": Int($0.1 * gb), "gives_back": Int($0.1 * gb), "trash_id": NSNull(), "state": $0.2 as Any? ?? NSNull()] }]
     }

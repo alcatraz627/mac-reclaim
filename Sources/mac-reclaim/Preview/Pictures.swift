@@ -66,6 +66,8 @@ enum Pictures {
             State(name: "20-folder-reading", scenario: .init(lookHangs: true), after: { $0.go("p:/Users/sam/Movies") }),
             State(name: "21-settings", after: { $0.overlay = .settings }),
             State(name: "22-keys", after: { $0.overlay = .keys }),
+            State(name: "35-access", scenario: .init(kept: [Fixtures.result(unseen: 37, by: "terminal")]), after: { $0.overlay = .settings }),
+            State(name: "37-about", after: { SettingsRoom.start = "about"; $0.overlay = .settings }),
             State(name: "23-first-scan", scenario: .init(kept: nil, scan: [Fixtures.start()], scanHangs: true)),
             State(name: "24-scanning", scenario: .init(kept: nil, scan: partial, scanHangs: true)),
             State(name: "25-rescan", scenario: .init(scan: partial, scanHangs: true), after: { $0.scan() }),
@@ -92,7 +94,7 @@ enum Pictures {
         if let only { list = list.filter { only.split(separator: ",").contains(where: $0.name.contains) } }
         for state in list {
             var sizes: [(SettingsKit.Size, String)] = [(.medium, "")]
-            if ["01-open", "04-models", "live"].contains(state.name) { sizes += [(.small, "-small"), (.large, "-large")] }
+            if ["01-open", "04-models", "14-cleared", "21-settings", "live"].contains(state.name) { sizes += [(.smallest, "-small"), (.largest, "-large")] }
             for (size, mark) in sizes {
                 for scheme in [SettingsKit.Look.dark, .light] {
                     autoreleasepool {

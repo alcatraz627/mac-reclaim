@@ -4,7 +4,7 @@ import SwiftUI
 /// Light or dark, and the text size, kept between launches.
 @MainActor
 final class LookStore: ObservableObject {
-    static let sizes: [SettingsKit.Size] = [.small, .medium, .large]
+    static let sizes = SettingsKit.Size.allCases
     static let lookKey = "look", sizeKey = "textSize"
 
     @Published var look: SettingsKit.Look { didSet { defaults.set(look.rawValue, forKey: Self.lookKey); look.apply() } }
@@ -24,7 +24,7 @@ final class LookStore: ObservableObject {
 
     /// ⌘+ and ⌘−, stopping at either end.
     func step(_ by: Int) {
-        let at = Self.sizes.firstIndex(of: size) ?? 1
+        let at = Self.sizes.firstIndex(of: size) ?? 2
         size = Self.sizes[min(max(at + by, 0), Self.sizes.count - 1)]
     }
 }

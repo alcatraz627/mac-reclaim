@@ -10,12 +10,17 @@ struct Pane: View {
         else if let receipt = store.receipt { ReceiptView(store: store, receipt: receipt) }
         else if let thing = store.shown { Details(store: store, thing: thing).id(thing.id) }
         else {
-            VStack(alignment: .leading, spacing: 12.pt) {
-                Text("What fills the disk").font(Theme.font(18, .semibold))
-                if store.things.isEmpty { Color.primary.opacity(0.05).clipShape(RoundedRectangle(cornerRadius: 5.pt)) }
-                else { TreeMap(store: store, things: store.things) { store.open($0) } }
+            VStack(alignment: .leading, spacing: 10.pt) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("What fills the disk").font(Theme.font(15, .semibold)).foregroundStyle(Paint.ink)
+                    Spacer()
+                    if let report = store.report { Text("Scanned \(Words.ago(report.scannedAt))").font(Theme.font(12)).foregroundStyle(Paint.ink3).help(Words.exact(report.scannedAt)) }
+                }
+                .padding(.horizontal, 2.pt)
+                if store.things.isEmpty { RoundedRectangle(cornerRadius: 9.pt, style: .continuous).fill(Paint.track) }
+                else { TreeMap(store: store, things: store.things) { store.open($0) }.padding(-2) }
             }
-            .padding(.horizontal, 18.pt).padding(.top, 16.pt).padding(.bottom, 8.pt)
+            .padding(.horizontal, 18.pt).padding(.vertical, 16.pt)
         }
     }
 }
@@ -30,17 +35,20 @@ private struct Details: View {
         let kids = store.kids(thing)
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 12.pt) {
+                VStack(alignment: .leading, spacing: 14.pt) {
                     crumbs
-                    VStack(alignment: .leading, spacing: 2.pt) {
-                        Text(thing.name).font(Theme.font(18, .semibold)).textSelection(.enabled)
-                        sizes
+                    HStack(alignment: .top, spacing: 13.pt) {
+                        thing.tile(44)
+                        VStack(alignment: .leading, spacing: 3.pt) {
+                            Text(thing.name).font(Theme.font(19, .semibold)).foregroundStyle(Paint.ink).textSelection(.enabled).lineLimit(3)
+                            sizes
+                        }
                     }
-                    facts
                     actions
+                    facts
                     inside(kids)
                 }
-                .padding(.horizontal, 18.pt).padding(.vertical, 16.pt)
+                .padding(.horizontal, 18.pt).padding(.top, 10.pt).padding(.bottom, 18.pt)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .onChange(of: store.inner) { _, to in if let to { proxy.scrollTo(to) } }
@@ -48,31 +56,38 @@ private struct Details: View {
     }
 
     private var crumbs: some View {
-        HStack(spacing: 2.pt) {
-            Button { store.up(to: -1) } label: { Text("Disk") }.buttonStyle(QuietButton(tint: .secondary))
+        HStack(spacing: 0) {
+            Button { store.up(to: -1) } label: { Label("Disk", systemImage: "internaldrive") }.buttonStyle(KitButton(tint: Paint.ink2, small: true))
             ForEach(Array(store.trail.enumerated()), id: \.offset) { at, id in
-                Image(systemName: "chevron.right").font(Theme.font(9, .semibold)).foregroundStyle(.tertiary)
-                Button { store.up(to: at) } label: { Text(store.thing(id)?.name ?? "").lineLimit(1).truncationMode(.middle) }
-                    .buttonStyle(QuietButton(tint: at == store.trail.count - 1 ? .primary : .secondary))
+                Image(systemName: "chevron.right").font(Theme.font(9, .semibold)).foregroundStyle(Paint.ink3)
+                Button { store.up(to: at) } label: { Text(store.thing(id)?.name ?? "").truncationMode(.middle) }
+                    .buttonStyle(KitButton(tint: at == store.trail.count - 1 ? Paint.ink : Paint.ink2, small: true, gives: true))
             }
         }
-        .padding(.leading, -8.pt)
+        .padding(.leading, -9.pt)
+    }
+
+    private func figure(_ words: String, _ tint: Color = Paint.ink) -> some View {
+        Text(words).font(Theme.font(15, .medium)).foregroundStyle(tint).monospacedDigit()
+    }
+    private func note(_ words: String) -> some View {
+        Text(words).font(Theme.font(12.5)).foregroundStyle(Paint.ink2).fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var sizes: some View {
         if thing.stays != nil || thing.held != nil || thing.gives == 0 && thing.act == nil {
-            Text(Words.room(thing.disk)).font(Theme.font(15, .semibold)).monospacedDigit()
+            figure(Words.room(thing.disk))
         } else if thing.section == .yours && thing.act == nil {
-            Text(Words.room(thing.disk)).font(Theme.font(15, .semibold)).monospacedDigit()
-            if elsewhere > 0 { Text("And \(Words.room(elsewhere)) that has a row of its own").font(Theme.font(12.5)).foregroundStyle(.secondary) }
+            figure(Words.room(thing.disk))
+            if elsewhere > 0 { note("And \(Words.room(elsewhere)) that has a row of its own") }
         } else if thing.unknown {
-            Text("\(Words.room(thing.disk)) on disk").font(Theme.font(15, .semibold)).monospacedDigit()
-            Text("What it gives back is not known: copies share their room").font(Theme.font(12.5)).foregroundStyle(.secondary)
+            figure("\(Words.room(thing.disk)) on disk")
+            note("What it gives back is not known: copies share their room")
         } else {
-            Text("Gives back \(thing.upTo ? "up to " : "")\(Words.room(thing.gives))\(thing.trash ? " once the Trash is emptied" : "")").font(Theme.font(15, .semibold)).monospacedDigit()
+            figure("Gives back \(thing.upTo ? "up to " : "")\(Words.room(thing.gives))\(thing.trash ? " once the Trash is emptied" : "")", Paint.green)
             // One figure when they agree to a twentieth, both when they do not.
             if Double(thing.gives) < Double(thing.disk) * 0.95 {
-                Text("\(Words.room(thing.disk)) on disk. \(Words.room(thing.disk - thing.gives)) is in use or shared, and stays").font(Theme.font(12.5)).foregroundStyle(.secondary)
+                note("\(Words.room(thing.disk)) on disk. \(Words.room(thing.disk - thing.gives)) is in use or shared, and stays")
             }
         }
     }
@@ -84,77 +99,97 @@ private struct Details: View {
         return Double(more) > Double(thing.disk) * 0.05 ? more : 0
     }
 
-    private var facts: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10.pt, verticalSpacing: 5.pt) {
-            if !thing.lost.isEmpty { fact("If cleared", thing.lost) }
-            if let note = thing.note { fact("Now", note) }
-            if thing.ready { fact("Undo", thing.trash ? "Put back within 7 days" : "None, gone at once") }
-            if let used = thing.used { fact("Last changed", Words.ago(used)) }
-            if thing.held != nil { fact("In use by", thing.holders.isEmpty ? thing.held! : Words.list(thing.holders), Theme.warn) }
-            if let stays = thing.stays { fact("Why it stays", stays) }
-            if let path = thing.path, let home = store.report?.home { fact("Where", Words.short(path, home: home)) }
-        }
-        .font(Theme.font(13))
+    private struct Fact: Identifiable { let name: String, symbol: String, value: String; var tint: Color = Paint.ink; var id: String { name } }
+    private var list: [Fact] {
+        var out: [Fact] = []
+        if thing.held != nil { out.append(Fact(name: "In use by", symbol: "lock", value: thing.holders.isEmpty ? thing.held! : Words.list(thing.holders), tint: Paint.amber)) }
+        if let stays = thing.stays { out.append(Fact(name: "Why it stays", symbol: "lock", value: stays)) }
+        if !thing.lost.isEmpty { out.append(Fact(name: "If cleared", symbol: "arrow.triangle.2.circlepath", value: thing.lost)) }
+        if thing.ready { out.append(Fact(name: "Undo", symbol: "arrow.uturn.backward", value: thing.trash ? "Put back within 7 days" : "None, gone at once")) }
+        if let note = thing.note { out.append(Fact(name: "Now", symbol: "number", value: note)) }
+        if let used = thing.used { out.append(Fact(name: "Last changed", symbol: "clock", value: Words.ago(used))) }
+        if let path = thing.path, let home = store.report?.home { out.append(Fact(name: "Where", symbol: "folder", value: Words.short(path, home: home))) }
+        return out
     }
-    private func fact(_ name: String, _ value: String, _ tint: Color = .secondary) -> some View {
-        GridRow {
-            Text(name).foregroundStyle(tint).frame(width: 88.pt, alignment: .leading)
-            Text(value).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+    @ViewBuilder private var facts: some View {
+        let list = list
+        if !list.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(list) { fact in
+                    HStack(alignment: .firstTextBaseline, spacing: 9.pt) {
+                        Image(systemName: fact.symbol).font(Theme.font(11.5, .medium)).foregroundStyle(fact.tint == Paint.ink ? Paint.ink3 : fact.tint).frame(width: 16.pt)
+                        Text(fact.name).foregroundStyle(Paint.ink2).frame(width: 92.pt, alignment: .leading)
+                        Text(fact.value).foregroundStyle(fact.tint).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                        Spacer(minLength: 0)
+                    }
+                    .font(Theme.font(13)).padding(.vertical, 7.pt)
+                    if fact.id != list.last?.id { Rectangle().fill(Paint.line).frame(height: 1).padding(.leading, 25.pt) }
+                }
+            }
+            .padding(.horizontal, 12.pt).padding(.vertical, 2.pt)
+            .modifier(KitCard())
         }
     }
 
     private var actions: some View {
         let unused = store.unused(thing).filter { store.ticked[$0.id] == nil }
-        return Flow(gap: 2.pt) {
+        return Flow(gap: 6.pt) {
             if thing.kids.isEmpty, thing.ready {
                 let on = store.tick(thing) == .all
-                Button { store.toggle(thing) } label: { Label(on ? "Untick" : thing.folder ? "Tick all of it" : "Tick to clear", systemImage: on ? "xmark" : "checkmark") }.buttonStyle(QuietButton())
+                Button { store.toggle(thing) } label: { Label(on ? "Untick" : thing.folder ? "Tick all of it" : "Tick to clear", systemImage: on ? "xmark" : "checkmark") }.buttonStyle(KitButton(.soft, tint: Paint.app))
             }
             if unused.count > 1 {
                 Button { store.tickUnused(thing) } label: {
-                    Label("Tick the \(unused.count) untouched for 3 months, \(Words.room(unused.reduce(0) { $0 + $1.gives }))", systemImage: "checkmark")
+                    Label("Tick the \(unused.count) untouched for \(store.idleWords), \(Words.room(unused.reduce(0) { $0 + $1.gives }))", systemImage: "checkmark")
                 }
-                .buttonStyle(QuietButton())
+                .buttonStyle(KitButton(.soft, tint: Paint.app))
             }
             if thing.held != nil {
-                Button { store.lookAgain(thing) } label: { Label("Look again", systemImage: "arrow.clockwise") }.buttonStyle(QuietButton()).disabled(store.busy)
+                Button { store.lookAgain(thing) } label: { Label("Look again", systemImage: "arrow.clockwise") }.buttonStyle(KitButton(.soft)).disabled(store.busy)
             }
-            if thing.id == Thing.outside, store.report?.unseen.isEmpty == false {
-                AllowButton(store: store)
-            }
+            if thing.id == Thing.outside, store.report?.unseen.isEmpty == false { AllowButton(store: store) }
             if thing.path != nil {
-                Button { store.show(thing) } label: { Label("Show in Finder", systemImage: "folder") }.buttonStyle(QuietButton(tint: .primary)).help("⌘O")
+                Button { store.show(thing) } label: { Label("Show in Finder", systemImage: "magnifyingglass") }.buttonStyle(KitButton(.soft)).help("⌘O")
             }
             if let command = store.command(thing) {
-                Button { store.copy(command) } label: { Label("Copy command", systemImage: "doc.on.doc") }.buttonStyle(QuietButton(tint: .primary)).help(command.count < 400 ? command : "⌘C")
+                Button { store.copy(command) } label: { Label("Copy command", systemImage: "terminal") }.buttonStyle(KitButton(.soft)).help(command.count < 400 ? command : "⌘C")
             }
         }
-        .padding(.leading, -8.pt)
     }
 
     @ViewBuilder private func inside(_ kids: [Thing]) -> some View {
         switch store.look(thing) {
         case .reading:
-            HStack(spacing: 8.pt) { ProgressView().controlSize(.small); Text("Looking inside").font(Theme.font(13)).foregroundStyle(.secondary) }.padding(.top, 4.pt)
+            HStack(spacing: 8.pt) { ProgressView().controlSize(.small); Text("Looking inside").font(Theme.font(13)).foregroundStyle(Paint.ink2) }.padding(.top, 4.pt)
         case .refused(let why):
-            Label(why, systemImage: "lock").font(Theme.font(13)).foregroundStyle(.secondary)
-            if store.closed.contains(thing.path ?? "") { AllowButton(store: store).padding(.leading, -8.pt) }
+            HStack(spacing: 10.pt) {
+                KitTile("lock", Paint.amber, side: 30)
+                Text(why).font(Theme.font(13)).foregroundStyle(Paint.ink)
+                Spacer(minLength: 4.pt)
+                if store.closed.contains(thing.path ?? "") { AllowButton(store: store) }
+            }
+            .padding(10.pt).modifier(KitCard())
         case .read(_, let hidden):
-            if kids.isEmpty { Text("Empty").font(Theme.font(13)).foregroundStyle(.secondary) }
+            if kids.isEmpty { KitEmpty("tray", "Empty").frame(maxWidth: .infinity) }
             else {
+                head(kids)
                 if kids.filter({ $0.disk > 0 }).count > 1 {
-                    TreeMap(store: store, things: kids) { kid in if store.canEnter(kid) { store.enter(kid) } else { store.inner = kid.id } }.frame(height: 190.pt)
+                    TreeMap(store: store, things: kids) { kid in if store.canEnter(kid) { store.enter(kid) } else { store.inner = kid.id } }.frame(height: 190.pt).padding(-2)
                 }
                 list(kids)
-                if hidden > 0 { Text("\(hidden) smaller, not listed").font(Theme.font(11.5)).foregroundStyle(.secondary) }
+                if hidden > 0 { Text("\(hidden) smaller, not listed").font(Theme.font(12)).foregroundStyle(Paint.ink3) }
             }
         case nil:
-            if !kids.isEmpty { list(kids) }
+            if !kids.isEmpty { head(kids); list(kids) }
         }
+    }
+    private func head(_ kids: [Thing]) -> some View {
+        KitHead("Inside", note: Words.count(kids.count, "thing")).padding(.top, 4.pt)
     }
 
     private func list(_ kids: [Thing]) -> some View {
-        LazyVStack(spacing: 0) { ForEach(kids) { KidRow(store: store, thing: $0).id($0.id) } }.padding(.horizontal, -10.pt)
+        let top = Double(max(kids.map(\.disk).max() ?? 1, 1))
+        return LazyVStack(spacing: 0) { ForEach(kids) { KidRow(store: store, thing: $0, share: Double($0.disk) / top).id($0.id) } }.padding(.horizontal, -8.pt).padding(.top, -6.pt)
     }
 }
 
@@ -162,41 +197,53 @@ private struct Details: View {
 private struct AllowButton: View {
     @ObservedObject var store: Store
     var body: some View {
-        Button { store.reveal(Theme.fullDiskAccess) } label: { Label("Allow in System Settings", systemImage: "lock.open") }.buttonStyle(QuietButton())
+        Button { store.reveal(Theme.fullDiskAccess) } label: { Label("Allow in System Settings", systemImage: "lock.open") }.buttonStyle(KitButton(.soft, tint: Paint.app))
     }
 }
 
 private struct KidRow: View {
     @ObservedObject var store: Store
     let thing: Thing
+    let share: Double
     @State private var over = false
 
     var body: some View {
         let state = store.tick(thing), chosen = store.inner == thing.id
-        HStack(spacing: 0) {
-            if thing.ready || state != .off { TickBox(state: state, name: thing.name) { store.toggle(thing) } }
-            else { Image(systemName: "lock").font(Theme.font(10.5)).foregroundStyle(thing.held == nil ? Color.secondary : Theme.warn).frame(width: 16.pt) }
-            Button { press(state) } label: { HStack(spacing: 10.pt) {
-            VStack(alignment: .leading, spacing: 1.pt) {
-                Text(thing.name).font(Theme.font(13)).lineLimit(1).truncationMode(.middle).help(thing.path ?? thing.name)
-                if thing.held != nil {
-                    Text(thing.holders.isEmpty ? "In use" : "In use by \(Words.list(thing.holders))").font(Theme.font(11.5)).foregroundStyle(Theme.warn).lineLimit(1).help(thing.held!)
-                } else if let stays = thing.stays { Text(stays).font(Theme.font(11.5)).foregroundStyle(.secondary).lineLimit(1).help(stays) }
-                else if thing.unknown { Text("What it gives back is not known").font(Theme.font(11.5)).foregroundStyle(.secondary).lineLimit(1) }
-                else if Double(thing.gives) < Double(thing.disk) * 0.95 { Text("\(Words.bytes(thing.disk)) on disk, shared with a copy").font(Theme.font(11.5)).foregroundStyle(.secondary).lineLimit(1) }
+        HStack(spacing: 10.pt) {
+            Group {
+                if thing.ready || state != .off { KitTick(state.box, thing.name) { store.toggle(thing) } }
+                else { Image(systemName: "lock").font(Theme.font(11, .medium)).foregroundStyle(thing.held == nil ? Paint.ink3 : Paint.amber) }
             }
-            Spacer(minLength: 6.pt)
-            if let used = thing.used { Text(Words.ago(used)).font(Theme.font(12)).foregroundStyle(.secondary).fixedSize().help(Words.exact(used)) }
-            Text(Words.bytes(thing.stays == nil && !thing.unknown ? thing.gives : thing.disk)).font(Theme.font(13, .semibold)).monospacedDigit().frame(width: 70.pt, alignment: .trailing)
-                .help(thing.gives < thing.disk ? "\(Words.bytes(thing.disk)) on disk, the rest is shared" : "")
-            Image(systemName: "chevron.right").font(Theme.font(10, .semibold)).foregroundStyle(.tertiary).frame(width: 12.pt).opacity(store.canEnter(thing) ? 1 : 0)
-            }
-            .padding(.horizontal, 10.pt).frame(minHeight: 38.pt).contentShape(Rectangle()) }
-            .buttonStyle(.plain)
+            .frame(width: 16.pt)
+            Button { press(state) } label: { face }.buttonStyle(.plain)
         }
-        .padding(.leading, 10.pt)
-        .background(RoundedRectangle(cornerRadius: 8.pt, style: .continuous).fill(chosen ? Color.accentColor.opacity(0.17) : Color.primary.opacity(over ? 0.05 : 0)))
+        .padding(.leading, 8.pt)
+        .modifier(RowGround(chosen: chosen, over: over))
         .onHover { over = $0 }
+    }
+
+    private var face: some View {
+        HStack(spacing: 9.pt) {
+            Image(systemName: Theme.symbol(thing)).font(Theme.font(13)).foregroundStyle(Theme.colour(thing.section)).frame(width: 20.pt)
+            VStack(alignment: .leading, spacing: 1.5.pt) {
+                Text(thing.name).font(Theme.font(13)).foregroundStyle(Paint.ink).lineLimit(1).truncationMode(.middle).help(thing.path ?? thing.name)
+                if let under { Text(under.words).foregroundStyle(under.tint).font(Theme.font(11.5)).lineLimit(1).help(under.tip) }
+            }
+            Spacer(minLength: 4.pt)
+            if let used = thing.used { Text(Words.ago(used)).font(Theme.font(12)).foregroundStyle(Paint.ink3).fixedSize().help(Words.exact(used)) }
+            KitBar(share, Theme.fill(thing.section), height: 4).frame(width: 36.pt)
+            Text(Words.bytes(thing.stays == nil && !thing.unknown ? thing.gives : thing.disk)).font(Theme.font(13, .semibold)).foregroundStyle(Paint.ink).monospacedDigit().frame(width: 64.pt, alignment: .trailing)
+                .help(thing.gives < thing.disk ? "\(Words.bytes(thing.disk)) on disk, the rest is shared" : "")
+            Image(systemName: "chevron.right").font(Theme.font(9, .semibold)).foregroundStyle(Paint.ink3).frame(width: 9.pt).opacity(store.canEnter(thing) ? 1 : 0)
+        }
+        .padding(.trailing, 8.pt).frame(minHeight: 40.pt).contentShape(Rectangle())
+    }
+    private var under: (words: String, tint: Color, tip: String)? {
+        if thing.held != nil { return (thing.holders.isEmpty ? "In use" : "In use by \(Words.list(thing.holders))", Paint.amber, thing.held!) }
+        if let stays = thing.stays { return (stays, Paint.ink3, stays) }
+        if thing.unknown { return ("What it gives back is not known", Paint.ink3, "") }
+        if Double(thing.gives) < Double(thing.disk) * 0.95 { return ("\(Words.bytes(thing.disk)) on disk, shared with a copy", Paint.ink3, "") }
+        return nil
     }
     private func press(_ state: Store.Tick) {
         if store.canEnter(thing) { store.enter(thing); return }
@@ -226,28 +273,45 @@ struct Flow: Layout {
 
 // MARK: A clear, and what it did
 
+/// The first line of a panel that says one thing.
+private struct Title: View {
+    let words: String, symbol: String, tint: Color
+    var body: some View {
+        HStack(spacing: 11.pt) {
+            KitTile(symbol, tint, side: 34)
+            Text(words).font(Theme.font(19, .semibold)).foregroundStyle(Paint.ink)
+        }
+    }
+}
+
 private struct Progressing: View {
     let clearing: Store.Clearing
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10.pt) {
-                Text("Clearing").font(Theme.font(18, .semibold))
-                ForEach(Array(clearing.plan.steps.enumerated()), id: \.element.id) { at, step in
-                    HStack(spacing: 9.pt) {
-                        Group {
-                            if at < clearing.at { Image(systemName: "checkmark").foregroundStyle(Theme.good) }
-                            else if at == clearing.at { ProgressView().controlSize(.mini) }
-                            else { Color.clear }
+            VStack(alignment: .leading, spacing: 14.pt) {
+                Title(words: "Clearing", symbol: "trash", tint: Paint.app)
+                VStack(spacing: 0) {
+                    ForEach(Array(clearing.plan.steps.enumerated()), id: \.element.id) { at, step in
+                        HStack(spacing: 10.pt) {
+                            (step.things.first ?? Thing(id: "", section: .safe, name: "", gives: 0, disk: 0)).tile(26).opacity(at > clearing.at ? 0.5 : 1)
+                            Text(step.name).font(Theme.font(13, .medium)).foregroundStyle(at > clearing.at ? Paint.ink3 : Paint.ink)
+                            if step.things.count > 1 { Text("\(step.things.count)").font(Theme.font(12)).foregroundStyle(Paint.ink3) }
+                            Spacer()
+                            Text(Words.bytes(step.gives)).font(Theme.font(13)).foregroundStyle(Paint.ink2).monospacedDigit()
+                            Group {
+                                if at < clearing.at { Image(systemName: "checkmark").font(Theme.font(12, .bold)).foregroundStyle(Paint.green) }
+                                else if at == clearing.at { ProgressView().controlSize(.small) }
+                                else { Circle().strokeBorder(Paint.line, lineWidth: 1.5).frame(width: 12.pt, height: 12.pt) }
+                            }
+                            .frame(width: 18.pt, height: 18.pt)
                         }
-                        .frame(width: 15.pt, height: 15.pt)
-                        Text(step.name).font(Theme.font(13, .medium)).foregroundStyle(at > clearing.at ? .secondary : .primary)
-                        if step.things.count > 1 { Text("\(step.things.count)").font(Theme.font(12)).foregroundStyle(.secondary) }
-                        Spacer()
-                        Text(Words.bytes(step.gives)).font(Theme.font(13)).foregroundStyle(.secondary).monospacedDigit()
+                        .padding(.horizontal, 12.pt).frame(height: 44.pt)
+                        if at + 1 < clearing.plan.steps.count { Rectangle().fill(Paint.line).frame(height: 1).padding(.leading, 48.pt) }
                     }
                 }
+                .modifier(KitCard())
             }
-            .padding(.horizontal, 18.pt).padding(.vertical, 16.pt)
+            .padding(.horizontal, 18.pt).padding(.vertical, 18.pt)
         }
     }
 }
@@ -258,87 +322,114 @@ private struct ReceiptView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12.pt) {
-                Text(receipt.went.isEmpty ? "Nothing cleared" : receipt.stopped ? "Stopped" : "Cleared").font(Theme.font(18, .semibold))
-                if !receipt.went.isEmpty { headline }
+            VStack(alignment: .leading, spacing: 14.pt) {
+                if receipt.went.isEmpty { Title(words: "Nothing cleared", symbol: "xmark", tint: Paint.amber) }
+                else { headline }
                 // What did not go is the news; what did is the record.
-                ForEach(receipt.kept, id: \.why) { why, names in
-                    HStack(alignment: .firstTextBaseline, spacing: 9.pt) {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warn).frame(width: 15.pt)
-                        VStack(alignment: .leading, spacing: 1.pt) {
-                            Text(why).font(Theme.font(13, .medium))
-                            Text(names.count > 6 ? "\(names.prefix(5).joined(separator: ", ")) and \(names.count - 5) more" : names.joined(separator: ", "))
-                                .font(Theme.font(12)).foregroundStyle(.secondary).help(names.joined(separator: "\n"))
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                VStack(spacing: 8.pt) {
-                    ForEach(receipt.went) { line in
-                        HStack(spacing: 9.pt) {
-                            Image(systemName: "checkmark").foregroundStyle(Theme.good).frame(width: 15.pt)
-                            Text(line.name).font(Theme.font(13, .medium)).lineLimit(1).truncationMode(.middle)
-                            Spacer(minLength: 6.pt)
-                            if let after = line.after ?? (line.trash == nil ? nil : line.part ? "Part of it, in the Trash" : "In the Trash") { Text(after).font(Theme.font(12)).foregroundStyle(.secondary) }
-                            Text(line.part ? "" : Words.bytes(line.bytes)).font(Theme.font(13)).monospacedDigit().frame(width: 70.pt, alignment: .trailing)
+                if !receipt.kept.isEmpty {
+                    VStack(alignment: .leading, spacing: 10.pt) {
+                        ForEach(receipt.kept, id: \.why) { why, names in
+                            HStack(alignment: .firstTextBaseline, spacing: 9.pt) {
+                                Image(systemName: "exclamationmark.triangle").font(Theme.font(12.5, .medium)).foregroundStyle(Paint.amber).frame(width: 16.pt)
+                                VStack(alignment: .leading, spacing: 2.pt) {
+                                    Text(why).font(Theme.font(13, .medium)).foregroundStyle(Paint.ink)
+                                    Text(names.count > 6 ? "\(names.prefix(5).joined(separator: ", ")) and \(names.count - 5) more" : names.joined(separator: ", "))
+                                        .font(Theme.font(12)).foregroundStyle(Paint.ink2).help(names.joined(separator: "\n"))
+                                }
+                                .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                            }
                         }
                     }
+                    .padding(12.pt)
+                    .background(RoundedRectangle(cornerRadius: 10.pt, style: .continuous).fill(Paint.amber.opacity(0.10)))
                 }
+                if !receipt.went.isEmpty { went }
                 let waiting = receipt.waiting
                 if !waiting.isEmpty {
-                    Box {
+                    Slab {
+                        KitTile("trash", Paint.violet, side: 30)
                         VStack(alignment: .leading, spacing: 1.pt) {
-                            Text("\(waiting.count) in the Trash for 7 days").font(Theme.font(13, .semibold))
-                            Text("Only what mac-reclaim put there").font(Theme.font(12)).foregroundStyle(.secondary)
+                            Text("\(waiting.count) in the Trash for 7 days").font(Theme.font(13, .semibold)).foregroundStyle(Paint.ink)
+                            Text("Only what mac-reclaim put there").font(Theme.font(12)).foregroundStyle(Paint.ink3)
                         }
                         Spacer(minLength: 6.pt)
                         TrashButtons(store: store, ids: waiting.compactMap(\.trash))
                     }
                 }
-                if let trouble = store.trouble { Label(trouble, systemImage: "exclamationmark.triangle").font(Theme.font(12.5)).foregroundStyle(Theme.warn) }
+                if let trouble = store.trouble { Trouble(words: trouble) }
                 if let next = store.next {
-                    Box {
+                    Slab {
+                        next.tile(30)
                         VStack(alignment: .leading, spacing: 1.pt) {
-                            Text("Largest left, untouched for \(Words.span(Date().timeIntervalSince1970 - (next.used ?? 0)))").font(Theme.font(12)).foregroundStyle(.secondary)
-                            Text("\(next.name), \(Words.bytes(next.gives))").font(Theme.font(13, .semibold)).lineLimit(1).truncationMode(.middle)
+                            Text("\(next.name), \(Words.bytes(next.gives))").font(Theme.font(13, .semibold)).foregroundStyle(Paint.ink).lineLimit(1).truncationMode(.middle)
+                            Text("Largest left, untouched for \(Words.span(Date().timeIntervalSince1970 - (next.used ?? 0)))").font(Theme.font(12)).foregroundStyle(Paint.ink3)
                         }
                         Spacer(minLength: 6.pt)
-                        Button { store.look(at: next) } label: { Text("Look") }.buttonStyle(QuietButton())
+                        Button { store.look(at: next) } label: { Label("Look", systemImage: "eye") }.buttonStyle(KitButton(.soft))
                     }
                 }
                 HStack {
+                    Button { store.page = .past } label: { Label("Past clears", systemImage: "clock.arrow.circlepath") }.buttonStyle(KitButton()).padding(.leading, -8.pt)
                     Spacer()
-                    Button { store.page = .past } label: { Label("Past clears", systemImage: "clock.arrow.circlepath") }.buttonStyle(QuietButton(tint: .primary))
-                    Button { store.receipt = nil } label: { Text("Done") }.buttonStyle(MainButton())
+                    Button { store.receipt = nil } label: { Text("Done") }.buttonStyle(KitButton(.main))
                 }
             }
-            .padding(.horizontal, 18.pt).padding(.vertical, 16.pt)
+            .padding(.horizontal, 18.pt).padding(.vertical, 18.pt)
         }
+    }
+
+    private var went: some View {
+        VStack(spacing: 0) {
+            ForEach(receipt.went) { line in
+                HStack(spacing: 9.pt) {
+                    Image(systemName: "checkmark").font(Theme.font(11, .bold)).foregroundStyle(Paint.green).frame(width: 16.pt)
+                    Text(line.name).font(Theme.font(13)).foregroundStyle(Paint.ink).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 6.pt)
+                    if let after = line.after ?? (line.trash == nil ? nil : line.part ? "Part of it, in the Trash" : "In the Trash") { KitChip(after, tint: line.after == nil ? Paint.violet : Paint.slate) }
+                    Text(line.part ? "" : Words.bytes(line.bytes)).font(Theme.font(13, .medium)).foregroundStyle(Paint.ink).monospacedDigit().frame(width: 66.pt, alignment: .trailing)
+                }
+                .padding(.horizontal, 12.pt).frame(height: 36.pt)
+                if line.id != receipt.went.last?.id { Rectangle().fill(Paint.line).frame(height: 1).padding(.leading, 37.pt) }
+            }
+        }
+        .modifier(KitCard())
     }
 
     private var headline: some View {
         let later = receipt.waiting.reduce(0) { $0 + $1.bytes }
-        let more = later > 0 ? ", \(Words.room(later)) more when the Trash is emptied" : ""
         let short = receipt.promised > 0 && Double(receipt.freed) < Double(receipt.promised) * 0.9 - 100_000_000
-        return VStack(alignment: .leading, spacing: 2.pt) {
-            if receipt.freed > 0 {
-                (Text("+\(Words.room(receipt.freed))").foregroundColor(Theme.good) + Text(" free now\(more)")).font(Theme.font(15, .semibold))
-            } else {
-                Text(later > 0 ? "\(Words.room(later)) comes back when the Trash is emptied" : "No change in free room yet").font(Theme.font(15, .semibold))
+        return HStack(alignment: .top, spacing: 13.pt) {
+            KitTile("checkmark", receipt.stopped ? Paint.amber : Paint.green, side: 44)
+            VStack(alignment: .leading, spacing: 3.pt) {
+                if receipt.freed > 0 {
+                    (Text("+\(Words.room(receipt.freed))").foregroundColor(Paint.green) + Text(receipt.stopped ? " free, stopped early" : " free now").foregroundColor(Paint.ink)).font(Theme.font(19, .semibold))
+                    if later > 0 { line("\(Words.room(later)) more when the Trash is emptied") }
+                } else {
+                    Text(later > 0 ? "Moved to the Trash" : receipt.stopped ? "Stopped" : "Cleared").font(Theme.font(19, .semibold)).foregroundStyle(Paint.ink)
+                    line(later > 0 ? "\(Words.room(later)) comes back when the Trash is emptied" : "No change in free room yet")
+                }
+                // macOS can hold cleared blocks for a while, in local snapshots.
+                if short { line("\(Words.room(receipt.promised)) was cleared. macOS can take a while to give all of it back") }
             }
-            // macOS can hold cleared blocks for a while, in local snapshots.
-            if short { Text("\(Words.room(receipt.promised)) was cleared. macOS can take a while to give all of it back").font(Theme.font(12.5)).foregroundStyle(.secondary) }
+            .monospacedDigit().fixedSize(horizontal: false, vertical: true)
         }
-        .fixedSize(horizontal: false, vertical: true)
+    }
+    private func line(_ words: String) -> some View { Text(words).font(Theme.font(13)).foregroundStyle(Paint.ink2) }
+}
+
+/// One thing with its buttons, on a card.
+private struct Slab<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        HStack(spacing: 10.pt) { content }.padding(.horizontal, 12.pt).padding(.vertical, 10.pt).modifier(KitCard())
     }
 }
 
-private struct Box<Content: View>: View {
-    @ViewBuilder let content: Content
+private struct Trouble: View {
+    let words: String
     var body: some View {
-        HStack(spacing: 8.pt) { content }
-            .padding(.horizontal, 12.pt).padding(.vertical, 10.pt)
-            .background(RoundedRectangle(cornerRadius: 10.pt, style: .continuous).fill(Color.primary.opacity(0.055)))
+        Label(words, systemImage: "exclamationmark.triangle").font(Theme.font(12.5)).foregroundStyle(Paint.amber).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -351,70 +442,152 @@ private struct TrashButtons: View {
     var body: some View {
         if !store.settling.isDisjoint(with: ids) { ProgressView().controlSize(.small) }
         else {
-            Button { store.putBack(ids) } label: { Label("Put back", systemImage: "arrow.uturn.backward") }.buttonStyle(QuietButton(tint: .primary)).disabled(store.busy)
-            Button { if sure == ids { store.empty(ids) } else { sure = ids } } label: { Label(sure == ids ? "Delete for good" : "Empty now", systemImage: "trash") }
-                .buttonStyle(QuietButton(tint: Theme.danger, rest: sure == ids ? 0.16 : 0)).disabled(store.busy)
-                .onHover { if !$0 { sure = [] } }
+            HStack(spacing: 2.pt) {
+                Button { store.putBack(ids) } label: { Label("Put back", systemImage: "arrow.uturn.backward") }.buttonStyle(KitButton()).disabled(store.busy)
+                Button { if sure == ids { store.empty(ids) } else { sure = ids } } label: { Label(sure == ids ? "Delete for good" : "Empty now", systemImage: "trash") }
+                    .buttonStyle(KitButton(sure == ids ? .soft : .quiet, tint: Paint.bad)).disabled(store.busy)
+                    .onHover { if !$0 { sure = [] } }
+            }
         }
     }
 }
 
 // MARK: Cleared
 
+/// What came back in all, and a bar for each clear.
+struct PastTop: View {
+    @ObservedObject var store: Store
+    @State private var over: Int?
+
+    var body: some View {
+        let past = store.past ?? [], back = past.reduce(0) { $0 + max($1.freedBytes, 0) }
+        HStack(spacing: 28.pt) {
+            VStack(alignment: .leading, spacing: 3.pt) {
+                Text("Given back").font(Theme.font(12.5)).foregroundStyle(Paint.ink2)
+                Text(store.past == nil ? "Reading" : back > 0 ? "+\(Words.room(back))" : "0 GB").font(Theme.font(32, .semibold)).foregroundStyle(back > 0 ? Paint.green : Paint.ink3).monospacedDigit()
+                Text(past.isEmpty ? "No clears yet" : "\(Words.count(past.count, "time")) since \(Date(timeIntervalSince1970: past.map(\.at).min() ?? 0).formatted(.dateTime.day().month(.wide)))")
+                    .font(Theme.font(12.5)).foregroundStyle(Paint.ink3)
+            }
+            .fixedSize()
+            chart(past)
+        }
+        .padding(.leading, 28.pt).padding(.trailing, 22.pt).padding(.bottom, 16.pt).padding(.top, 2.pt)
+        .frame(height: 148.pt)
+    }
+
+    /// The last clears, the newest first as in the list under it, each in the colour of what it was about.
+    private func chart(_ past: [Contract.Past]) -> some View {
+        let slots = 24, shown = Array(past.prefix(slots)), top = Double(max(shown.map { size($0) }.max() ?? 1, 1))
+        return VStack(alignment: .leading, spacing: 6.pt) {
+            Group {
+                if let over, shown.indices.contains(over) {
+                    let one = shown[over]
+                    Text("\(PastList.title(one)), \(Words.bytes(size(one))), \(Words.ago(one.at))").foregroundStyle(Paint.ink)
+                } else { Text(shown.isEmpty ? "" : "Newest first").foregroundStyle(Paint.ink3) }
+            }
+            .font(Theme.font(12)).lineLimit(1).monospacedDigit()
+            HStack(alignment: .bottom, spacing: 6.pt) {
+                ForEach(0..<slots, id: \.self) { at in
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        if at < shown.count {
+                            let one = shown[at]
+                            RoundedRectangle(cornerRadius: 3.pt, style: .continuous).fill(PastList.fill(one).opacity(over == nil || over == at ? 1 : 0.45))
+                                .frame(height: max(CGFloat(Double(size(one)) / top) * 74.pt, 4.pt))
+                        } else { RoundedRectangle(cornerRadius: 2.pt).fill(Paint.track).frame(height: 3.pt) }
+                    }
+                    .frame(maxWidth: .infinity).contentShape(Rectangle())
+                    .onHover { if $0, at < shown.count { over = at } else if over == at { over = nil } }
+                }
+            }
+            .frame(height: 74.pt)
+            .animation(KitMotion.fast, value: over)
+        }
+    }
+    /// What it gave back, or what it moved for one that made no room yet.
+    private func size(_ one: Contract.Past) -> Int64 { max(one.freedBytes, one.done.reduce(0) { $0 + ($1.givesBack ?? $1.bytes ?? 0) }) }
+}
+
 /// Every clear, newest first, with what it promised and what came back.
 struct PastList: View {
     @ObservedObject var store: Store
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if store.past == nil { ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 30.pt) }
-                else if store.past!.isEmpty { Text("Nothing cleared yet").font(Theme.font(13)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 30.pt) }
-                // Each clear is one view of its own, or an older one keeps the words it had before the newest came.
-                ForEach(Array((store.past ?? []).enumerated()), id: \.offset) { _, entry in VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 8.pt) {
-                        Text(title(entry)).font(Theme.font(14, .semibold)).lineLimit(1)
-                        Text(Words.ago(entry.at)).font(Theme.font(13)).foregroundStyle(.secondary).help(Words.exact(entry.at))
-                        Spacer()
-                        if entry.freedBytes > 5_000_000 { Text("+\(Words.room(entry.freedBytes))").font(Theme.font(13, .semibold)).foregroundStyle(Theme.good).monospacedDigit() }
-                    }
-                    .padding(.top, 14.pt).padding(.bottom, 4.pt)
-                    ForEach(entry.done.prefix(8)) { item in
-                        HStack {
-                            Text(Thing.short(item.name)).font(Theme.font(13)).lineLimit(1).truncationMode(.middle).help(item.name)
-                            Spacer(minLength: 6.pt)
-                            Text(state(item)).font(Theme.font(12)).foregroundStyle(.secondary)
-                            Text(Words.bytes(item.givesBack ?? item.bytes)).font(Theme.font(13)).monospacedDigit().frame(width: 74.pt, alignment: .trailing)
-                        }
-                        .frame(minHeight: 26.pt)
-                    }
-                    if entry.done.count > 8 { Text("\(entry.done.count - 8) more").font(Theme.font(12)).foregroundStyle(.secondary) }
-                    ForEach(entry.kept, id: \.id) { kept in
-                        HStack(spacing: 6.pt) {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warn)
-                            Text(Thing.short(kept.id)).lineLimit(1).truncationMode(.middle)
-                            Text(kept.why).foregroundStyle(.secondary).lineLimit(1).help(kept.why)
-                        }
-                        .font(Theme.font(12)).frame(minHeight: 24.pt)
-                    }
-                } }
+        if let past = store.past, !past.isEmpty {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10.pt) {
+                    // Each clear is one view of its own, or an older one keeps the words it had before the newest came.
+                    ForEach(Array(past.enumerated()), id: \.offset) { _, entry in card(entry) }
+                }
+                .padding(.horizontal, 18.pt).padding(.vertical, 16.pt)
             }
-            .padding(.horizontal, 22.pt).padding(.bottom, 14.pt)
+        } else if store.past == nil {
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            KitEmpty("clock.arrow.circlepath", "Nothing cleared yet", note: "Each clear is listed here with what came back") {
+                Button { store.page = .now } label: { Label("On this Mac", systemImage: "internaldrive") }.buttonStyle(KitButton(.soft, tint: Paint.app))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
-    private func title(_ entry: Contract.Past) -> String {
+
+    private func card(_ entry: Contract.Past) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 11.pt) {
+                KitTile(Self.symbol(entry), Self.tint(entry), side: 32)
+                VStack(alignment: .leading, spacing: 2.pt) {
+                    Text(Self.title(entry)).font(Theme.font(13.5, .semibold)).foregroundStyle(Paint.ink).lineLimit(1)
+                    Text(Words.ago(entry.at)).font(Theme.font(12)).foregroundStyle(Paint.ink3).help(Words.exact(entry.at))
+                }
+                Spacer()
+                if entry.freedBytes > 5_000_000 { Text("+\(Words.room(entry.freedBytes))").font(Theme.font(15, .semibold)).foregroundStyle(Paint.green).monospacedDigit() }
+            }
+            .padding(12.pt)
+            // One thing with the name of its clear says nothing twice.
+            if entry.done.count > 1 || entry.verb != "clear" || !entry.kept.isEmpty {
+                Rectangle().fill(Paint.line).frame(height: 1)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(entry.done.prefix(8)) { item in
+                        HStack(spacing: 8.pt) {
+                            Text(Thing.short(item.name)).font(Theme.font(13)).foregroundStyle(Paint.ink).lineLimit(1).truncationMode(.middle).help(item.name)
+                            Spacer(minLength: 6.pt)
+                            if let state = Self.state(item) { KitChip(state.words, tint: state.tint) }
+                            Text(Words.bytes(item.givesBack ?? item.bytes)).font(Theme.font(13)).foregroundStyle(Paint.ink2).monospacedDigit().frame(width: 68.pt, alignment: .trailing)
+                        }
+                        .frame(minHeight: 28.pt)
+                    }
+                    if entry.done.count > 8 { Text("\(entry.done.count - 8) more").font(Theme.font(12)).foregroundStyle(Paint.ink3).frame(minHeight: 24.pt) }
+                    ForEach(entry.kept, id: \.id) { kept in
+                        HStack(spacing: 7.pt) {
+                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Paint.amber)
+                            Text(Thing.short(kept.id)).foregroundStyle(Paint.ink).lineLimit(1).truncationMode(.middle)
+                            Text(kept.why).foregroundStyle(Paint.ink3).lineLimit(1).help(kept.why)
+                        }
+                        .font(Theme.font(12.5)).frame(minHeight: 28.pt)
+                    }
+                }
+                .padding(.leading, 55.pt).padding(.trailing, 12.pt).padding(.vertical, 5.pt)
+            }
+        }
+        .modifier(KitCard())
+    }
+
+    static func title(_ entry: Contract.Past) -> String {
         switch entry.verb {
         case "trash": return "Moved to the Trash"
         case "empty": return "Trash emptied"
         default: return entry.name ?? entry.kind ?? "Cleared"
         }
     }
-    private func state(_ item: Contract.PastItem) -> String {
+    static func symbol(_ entry: Contract.Past) -> String { entry.verb == "clear" ? Theme.symbol(kind: entry.kind ?? "") : "trash" }
+    static func tint(_ entry: Contract.Past) -> Color { entry.verb == "clear" ? Paint.green : Paint.violet }
+    static func fill(_ entry: Contract.Past) -> Color { Theme.fill(entry.verb == "clear" ? .safe : .call) }
+    private static func state(_ item: Contract.PastItem) -> (words: String, tint: Color)? {
         switch item.state {
-        case "in-trash": return "In the Trash"
-        case "put-back": return "Put back"
-        case "emptied": return "Emptied"
-        case "gone": return "Gone from the Trash"
-        default: return ""
+        case "in-trash": return ("In the Trash", Paint.violet)
+        case "put-back": return ("Put back", Paint.blue)
+        case "emptied": return ("Emptied", Paint.slate)
+        case "gone": return ("Gone from the Trash", Paint.slate)
+        default: return nil
         }
     }
 }
@@ -423,28 +596,52 @@ struct PastList: View {
 struct WaitingPane: View {
     @ObservedObject var store: Store
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10.pt) {
-                HStack {
-                    Text("In the Trash").font(Theme.font(18, .semibold))
-                    Spacer()
-                    if store.trashed.count > 1 { TrashButtons(store: store, ids: store.trashed.map(\.id)) }
-                }
-                if store.trashed.isEmpty { Text("Nothing waiting").font(Theme.font(13)).foregroundStyle(.secondary) }
-                if let trouble = store.trouble { Label(trouble, systemImage: "exclamationmark.triangle").font(Theme.font(12.5)).foregroundStyle(Theme.warn) }
-                ForEach(store.trashed) { item in
-                    Box {
-                        VStack(alignment: .leading, spacing: 1.pt) {
-                            Text(item.name).font(Theme.font(13, .semibold)).lineLimit(1).truncationMode(.middle).help(item.from)
-                            Text(item.state == "unknown" ? "macOS will not show the Trash" : "\(Words.bytes(item.givesBack ?? item.bytes)), \(item.due ? "7 days are over" : "until \(Date(timeIntervalSince1970: item.until).formatted(.dateTime.day().month(.wide)))")")
-                                .font(Theme.font(12)).foregroundStyle(item.due ? Theme.warn : .secondary)
-                        }
-                        Spacer(minLength: 6.pt)
-                        TrashButtons(store: store, ids: [item.id])
+        let items = store.trashed
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8.pt) {
+                Text("In the Trash").font(Theme.font(15, .semibold)).foregroundStyle(Paint.ink)
+                if !items.isEmpty { Text(Words.room(items.reduce(0) { $0 + ($1.givesBack ?? $1.bytes ?? 0) })).font(Theme.font(13)).foregroundStyle(Paint.ink2).monospacedDigit() }
+                Spacer()
+                if items.count > 1 { TrashButtons(store: store, ids: items.map(\.id)) }
+            }
+            .frame(height: 30.pt).padding(.horizontal, 20.pt).padding(.top, 13.pt)
+            if items.isEmpty {
+                KitEmpty("trash", "Nothing waiting", note: "Models, folders and files wait here for 7 days and can be put back").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10.pt) {
+                        if let trouble = store.trouble { Trouble(words: trouble) }
+                        ForEach(items) { card($0) }
                     }
+                    .padding(.horizontal, 18.pt).padding(.top, 9.pt).padding(.bottom, 16.pt)
                 }
             }
-            .padding(.horizontal, 18.pt).padding(.vertical, 16.pt)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func card(_ item: Contract.TrashedItem) -> some View {
+        let left = max(item.until - Date().timeIntervalSince1970, 0) / 86400, unknown = item.state == "unknown"
+        return VStack(alignment: .leading, spacing: 10.pt) {
+            HStack(spacing: 11.pt) {
+                KitTile(item.kind.map(Theme.symbol(kind:)) ?? Theme.symbol(path: item.from, folder: (item.from as NSString).pathExtension.isEmpty), Paint.violet, side: 32)
+                VStack(alignment: .leading, spacing: 2.pt) {
+                    Text(item.name).font(Theme.font(13.5, .semibold)).foregroundStyle(Paint.ink).lineLimit(1).truncationMode(.middle).help(item.from)
+                    Text(unknown ? "macOS will not show the Trash" : "From \(Words.short((item.from as NSString).deletingLastPathComponent, home: store.report?.home ?? NSHomeDirectory()))")
+                        .font(Theme.font(12)).foregroundStyle(Paint.ink3).lineLimit(1).truncationMode(.middle)
+                }
+                Spacer(minLength: 6.pt)
+                Text(Words.bytes(item.givesBack ?? item.bytes)).font(Theme.font(15, .semibold)).foregroundStyle(Paint.ink).monospacedDigit()
+            }
+            HStack(spacing: 9.pt) {
+                KitBar(item.due ? 0 : left / 7, item.due || left < 1.5 ? Theme.amberFill : Theme.fill(.call), height: 4).frame(minWidth: 24.pt, maxWidth: 70.pt)
+                Text(item.due ? "7 days are over" : left < 1 ? "Last day" : "\(Words.count(Int(left.rounded(.up)), "day")) left").font(Theme.font(12)).foregroundStyle(item.due ? Paint.amber : Paint.ink2).fixedSize()
+                    .help("Until \(Words.exact(item.until))")
+                Spacer(minLength: 4.pt)
+                TrashButtons(store: store, ids: [item.id])
+            }
+        }
+        .padding(12.pt)
+        .modifier(KitCard())
     }
 }

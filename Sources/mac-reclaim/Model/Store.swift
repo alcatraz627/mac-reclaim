@@ -73,6 +73,10 @@ final class Store: ObservableObject {
     @Published var inner: String?
     @Published var query = "" { didSet { if query != oldValue, let top = trail.first, !rows.contains(where: { $0.id == top }) { trail = []; inner = nil } } }
     @Published var overlay: Overlay?
+    /// The section the list is asked to go to.
+    @Published var jump: Thing.Section?
+    /// Months without a change before a thing is offered as old.
+    @Published var idle = [1, 3, 6].first { $0 == UserDefaults.standard.integer(forKey: "idleMonths") } ?? 3 { didSet { UserDefaults.standard.set(idle, forKey: "idleMonths") } }
     @Published private(set) var version = ""
 
     /// Looking only: nothing is cleared. For pictures and rehearsals of the real disk.
@@ -185,7 +189,10 @@ final class Store: ObservableObject {
         if all.allSatisfy({ ticked[$0.id] != nil }) { all.forEach { ticked[$0.id] = nil } } else { put(all) }
     }
     func tickUnused(_ thing: Thing) { goal = nil; put(unused(thing)) }
-    func unused(_ thing: Thing) -> [Thing] { (kids(thing).isEmpty ? [thing] : kids(thing)).flatMap(\.takes).filter { $0.unused(days: 90) } }
+    func unused(_ thing: Thing) -> [Thing] { (kids(thing).isEmpty ? [thing] : kids(thing)).flatMap(\.takes).filter { $0.unused(days: idleDays) } }
+    var idleDays: Double { Double(idle) * 30 }
+    var idleWords: String { Words.count(idle, "month") }
+    func total(_ section: Thing.Section) -> Int64 { things.reduce(0) { $0 + ($1.section == section ? $1.disk : 0) } }
     func untickAll() { ticked = [:]; goal = nil; askWhenChecked = false }
 
     /// The thing of now that the same command would take, whatever row it is on.
